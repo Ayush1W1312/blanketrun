@@ -43,8 +43,9 @@ Prerequisites: Node.js 20+, and **either** Docker **or** a free MongoDB Atlas cl
 ```bash
 # 1. Database (single-node replica set on localhost:27017)
 docker compose up -d
-#    If a local MongoDB Windows service already uses port 27017, stop it first
-#    or change the port mapping and MONGO_URI.
+#    Port 27017 already taken (e.g. a local MongoDB service)? Create a root .env with
+#    MONGO_HOST_PORT=27019 and in server/.env use
+#    MONGO_URI=mongodb://localhost:27019/blanketrun?directConnection=true
 
 # 2. API
 cd server

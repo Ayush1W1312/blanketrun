@@ -6,7 +6,9 @@ services:
     container_name: blanketrun-mongo
     command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:
-      - "27017:27017"
+      # Host port is configurable: set MONGO_HOST_PORT in a root .env (e.g. 27019)
+      # if something else already uses 27017, and connect with directConnection=true.
+      - "${MONGO_HOST_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
