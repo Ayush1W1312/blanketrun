@@ -1,0 +1,99 @@
+# Database
+
+MongoDB **replica set** (transactions are required). All models have `createdAt`/`updatedAt` unless noted. Coordinates are GeoJSON `{ type: "Point", coordinates: [lng, lat] }`. Every status change appends `{ status, at, by, note }` to `statusHistory`. Seeded records carry `isSeed: true`.
+
+Shared enums (`server/src/shared/utils/constants.js`):
+
+- Categories: `BLANKET`, `JACKET`, `SWEATER`, `CAP_GLOVES`
+- Urgency (score): `LOW` 25, `MEDIUM` 50, `HIGH` 75, `CRITICAL` 100
+- Roles: `DONOR`, `ADMIN`, `SHELTER`, `VOLUNTEER`
+
+## users (module: users)
+| Field | Type | Notes |
+|---|---|---|
+| name | string | 2–80 |
+| email | string | **unique**, lowercase, indexed |
+| passwordHash | string | bcrypt cost 10, `select: false`, never serialized |
+| role | enum | indexed |
+| phone | string | optional |
+| shelterId | ObjectId → Shelter | SHELTER role only |
+| isAvailable | bool | volunteers |
+| isActive | bool | disabled accounts cannot log in |
+
+## shelters (module: shelters)
+| Field | Type | Notes |
+|---|---|---|
+| name, address | string | |
+| adminUserId | ObjectId → User | **unique** (one shelter per SHELTER user) |
+| location | GeoJSON Point | **2dsphere** index |
+| peopleServed | int ≥ 1 | |
+| currentStock | `{ BLANKET, JACKET, SWEATER, CAP_GLOVES }` ints ≥ 0 | |
+| urgency | enum | |
+| lastDeliveryAt | date \| null | drives T score |
+| verified, verifiedBy, verifiedAt | | indexed `verified`. Only verified shelters enter allocation |
+
+## donations (module: donations)
+| Field | Type | Notes |
+|---|---|---|
+| donorId | ObjectId → User | indexed |
+| items | `[{ category, quantity ≥ 1, condition: NEW/GOOD/USABLE }]` | ≥ 1 item |
+| pickupAddress, pickupLocation | | optional |
+| status | `PENDING`/`VERIFIED`/`REJECTED` | indexed |
+| acceptedItems | `[{ category, quantity ≥ 0 }]` | admin may accept fewer than offered |
+| rejectionReason, verifiedBy, verifiedAt, statusHistory | | |
+
+Indexes: `donorId`, `status`, `{ status, verifiedAt }` (FIFO attribution).
+
+## inventories (module: inventory)
+One document per category: `category` (**unique**), `available`, `reserved`, `distributed` (ints ≥ 0). Schema `min: 0` guards saves. **Every update query must also include a condition** (`available: { $gte: qty }`) because validators do not run on `$inc`.
+
+## inventoryledgers (module: inventory)
+Append-only audit trail. Update/delete hooks throw.
+| Field | Notes |
+|---|---|
+| category | indexed |
+| type | `DONATION_IN`, `RESERVE`, `RELEASE`, `DISTRIBUTE`, `ADJUST` |
+| quantity | int (signed only for `ADJUST`) |
+| refType, refId | `Donation`/`Bundle`/`AllocationRun`/`Manual`; refId indexed |
+| actorId, note, createdAt | |
+
+## donationattributions (module: bundles)
+`donationId` (indexed), `bundleId` (indexed), `category`, `quantity ≥ 1`. Created FIFO when a bundle is reserved and removed if it is cancelled.
+
+## needrequests (module: needs)
+| Field | Notes |
+|---|---|
+| shelterId | indexed |
+| category, quantityNeeded ≥ 1, urgency, note | |
+| source | `FORM` / `MESSAGE` (+ `rawMessage`) |
+| status | `OPEN`, `PARTIALLY_FULFILLED`, `FULFILLED`, `CANCELLED` |
+| fulfilledQty | int ≥ 0 |
+| statusHistory | also records `oldQty`, `newQty`, `urgency` on edits |
+
+**Partial unique index** `{ shelterId, category }` where status ∈ {OPEN, PARTIALLY_FULFILLED}: at most one active need per shelter per category. Also `{ category, status }`.
+
+## allocationruns (module: allocation)
+`category`, `stockAtRun`, `status` (`DRAFT`/`APPROVED`/`DISCARDED`/`STALE`), `weather { applied, source: open-meteo/off/unavailable }`, `lines [{ shelterId, needRequestId, unmet, scores { S, P, U, T, weatherBoost }, priority, priorityLabel, rank, suggestedQty, finalQty, explanation, minTempC }]`, `generatedBy`, `approvedBy`, `approvedAt`, `inputsHash`, `statusHistory`. Indexes `{ category, status }`, `createdAt`.
+
+## weathercaches (module: allocation)
+`key` (**unique**, rounded "lat,lng"), `minTemp3d`, `fetchedAt` (refetch after 1 hour).
+
+## bundles (module: bundles)
+| Field | Notes |
+|---|---|
+| code | **unique**, e.g. `BR-7K2Q` |
+| category, quantity ≥ 1 | |
+| allocationRunId, shelterId, needRequestId | shelterId indexed |
+| volunteerId | null until assigned; indexed |
+| status | `RESERVED`, `ASSIGNED`, `PICKED_UP`, `CONFIRMED`, `CANCELLED` (no separate DELIVERED: CONFIRMED means the shelter's OTP was verified) |
+| qrNonce | secret, `select: false`, rotated after pickup |
+| deliveryOtpHash, deliveryOtpExpiresAt, otpAttempts, otpLocked | hash is secret, `select: false` |
+| pickedUpAt, confirmedAt, statusHistory | |
+
+Indexes: `code`, `status`, `volunteerId`, `shelterId`, `{ status, volunteerId }`, `{ status, confirmedAt }`.
+
+## verificationlogs (module: bundles)
+`bundleId` (indexed), `type` (`PICKUP`/`DELIVERY`), `actorId`, `success`, `reason`, `createdAt`. Every attempt, success or failure.
+
+## notifications (module: notifications)
+`userId`, `type`, `title`, `message`, `link`, `read`, `createdAt`. Compound index `{ userId: 1, read: 1, createdAt: -1 }`.

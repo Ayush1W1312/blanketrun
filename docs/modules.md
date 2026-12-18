@@ -1,0 +1,99 @@
+# Modules, ownership and integration contracts
+
+One Express app, one MongoDB database, one React app. Every backend module lives in `server/src/modules/<name>/` and exposes its public interface **only** through `index.js`. Modules talk to each other through those exports or through the event bus. Never import another module's model, service or controller file.
+
+## Ownership
+
+| Owner | Backend modules | Frontend |
+|---|---|---|
+| **M1 – Foundation & Supply** (integration lead) | `auth`, `users`, `shelters`, `donations`, `inventory` (+ ledger), `needs` (+ Hinglish parser), `seed`, `shared/*` | `api/auth.js`, `api/users.js`, `api/shelters.js`, `api/donations.js`, `api/inventory.js`, `api/needs.js`; admin pages: DonationsQueue, InventoryPage, SheltersPage, NeedsPage, UsersPage |
+| **M2 – UX Lead** | `analytics` (read-only), `/api/public/impact` | `components/ui/*`, layouts, public pages, donor pages, shelter pages (except IncomingBundles), AdminOverview, `api/analytics.js` |
+| **M3 – Intelligence** | `allocation` (engine, weather, runs, approval) | AllocationPage, `api/allocations.js` |
+| **M4 – Last Mile** | `bundles` (+ VerificationLog, DonationAttribution), `notifications` | volunteer pages, shelter IncomingBundles, admin BundlesPage + MapPage, `components/NotificationBell.jsx`, `api/bundles.js`, `api/notifications.js` |
+
+### Files nobody edits without asking M1
+
+These were fixed in Phase 1 so parallel work does not conflict:
+
+- `server/src/app.js` (all routers already mounted)
+- `server/src/shared/utils/codes.js` (all error codes already defined)
+- `server/src/shared/utils/constants.js`, `shared/events/eventBus.js`
+- `client/src/App.jsx` (all routes already exist) and `client/src/layouts/navConfig.js`
+
+To build a page, **replace the page file**. App.jsx already routes to it. To build a module, replace the `notImplementedRouter(...)` and `todo(...)` stubs in its `index.js`.
+
+## Integration functions (agreed signatures)
+
+All stubs exist in Phase 1 and throw `501 NOT_IMPLEMENTED` until implemented. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+
+### inventory (M1)
+| Function | Behaviour |
+|---|---|
+| `getStock(category)` | `{ category, available, reserved, distributed }` |
+| `reserveStock(category, qty, { session, refType, refId, actorId, note })` | atomic `available −= qty, reserved += qty` with condition `available ≥ qty`; ledger `RESERVE`; else 409 `INSUFFICIENT_STOCK` |
+| `releaseStock(category, qty, opts)` | `reserved −= qty, available += qty` (condition `reserved ≥ qty`); ledger `RELEASE` |
+| `distributeStock(category, qty, opts)` | `reserved −= qty, distributed += qty` (condition `reserved ≥ qty`); ledger `DISTRIBUTE` |
+
+### needs (M1)
+| Function | Behaviour |
+|---|---|
+| `listActiveNeeds(category)` | active needs of verified shelters, with shelter data (lean) |
+| `applyNeedFulfillment(needRequestId, qty, { session, actorId })` | `fulfilledQty += qty`; status becomes `PARTIALLY_FULFILLED` or `FULFILLED`; history entry |
+| `parseNeedMessage(text)` | `{ items: [{ category, quantityNeeded, urgency }], confidence, unparsed }`. Rule-based now, swappable for an LLM later |
+
+### shelters (M1)
+| Function | Behaviour |
+|---|---|
+| `getShelterById(id)` | shelter or 404 |
+| `listShelters({ verifiedOnly })` | lean shelters with location, peopleServed, lastDeliveryAt |
+| `recordShelterDelivery(shelterId, category, qty, { session })` | `currentStock[category] += qty`, `lastDeliveryAt = now` |
+
+### donations (M1)
+| Function | Behaviour |
+|---|---|
+| `listVerifiedForAttribution(category, { session })` | verified donations oldest `verifiedAt` first: `[{ donationId, donorId, acceptedQty }]` |
+
+### users (M1, implemented)
+`createUser`, `findByEmailWithPassword`, `emailExists`, `getUserById`, `linkShelter(userId, shelterId, { session })`, `getAdminIds()`
+
+### allocation (M3)
+| Function | Behaviour |
+|---|---|
+| `markRunsStale(category, { session })` | every `DRAFT` run of the category becomes `STALE` |
+
+### bundles (M4)
+| Function | Behaviour |
+|---|---|
+| `createReservedBundles({ run, lines, session, actorId })` | one `RESERVED` bundle per line with `finalQty > 0` (unique `BR-XXXX` code, `qrNonce`) plus FIFO `DonationAttribution` rows. Returns `{ bundles: [{ bundleId, code, shelterId, quantity }], donorIds }`. Called by M3 inside the approve transaction |
+| `getPendingQtyByShelter(category)` | `{ [shelterId]: qty }` over `RESERVED`/`ASSIGNED`/`PICKED_UP` bundles. Used by the engine for `pending` |
+| `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route |
+
+### notifications (M4)
+`registerSubscribers()` is called once in `app.js`. Other modules never write notifications directly.
+
+## Events (`shared/events/eventBus.js`)
+
+Emit **after** the transaction commits, never inside it.
+
+| Event | Emitted by | Payload |
+|---|---|---|
+| `donation.verified` | donations | `{ donationId, donorId, acceptedItems, actorId }` |
+| `need.updated` | needs | `{ needId, shelterId, category, oldQty, newQty, urgency, actorId }` |
+| `inventory.changed` | inventory | `{ category, type, quantity, refType, refId }` |
+| `allocation.approved` | allocation | `{ runId, category, bundles: [{ bundleId, shelterId, quantity }], donorIds, actorId }` |
+| `bundle.claimed` | bundles | `{ bundleId, volunteerId, shelterId, byAdmin }` |
+| `bundle.pickedUp` | bundles | `{ bundleId, volunteerId, shelterId }` |
+| `bundle.confirmed` | bundles | `{ bundleId, shelterId, category, quantity, donorIds }` |
+| `bundle.cancelled` | bundles | `{ bundleId, shelterId, volunteerId, category, quantity, reason }` |
+
+Subscribers: notifications (all events) and allocation (stale detection: `need.updated`, `inventory.changed`, `bundle.*`).
+
+## Seed data
+
+`seed/seed.js` is the orchestrator (M1). Phase 2 adds donations, needs and inventory. Phase 4 (M4) adds past confirmed bundles for the trend chart. Add new data as `seed/parts/<name>.js` modules called from `seed.js`.
+
+## Git workflow
+
+- Branches: `m1/supply`, `m2/ux`, `m3/allocation`, `m4/lastmile`. Open small PRs into `main`. M1 reviews and merges.
+- Pull `main` into your branch at least twice a day.
+- `npm test` in `server/` must pass before merging.

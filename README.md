@@ -1,0 +1,138 @@
+# BlanketRun
+
+**Every Blanket Counts. Every Need Matters.**
+
+A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
+
+> **Build status: Phase 1 of 5 (foundation) complete.** Auth, roles, all data models, the shared API layer, the UI shell and design system work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
+
+## Problem
+
+In winter, shelters run short of blankets and warm clothing while donations sit untracked. Real needs are unknown, some shelters get too much while others get nothing, stock gets promised twice, and donors never learn where their items went.
+
+## Solution
+
+Donation → admin verification → inventory → shelter needs → explainable allocation (admin approves) → atomic reservation into bundles → volunteer pickup with signed QR → shelter-confirmed delivery (OTP) → inventory and needs update automatically → donor sees the full timeline.
+
+Four roles: **Donor**, **Admin**, **Shelter**, **Volunteer**.
+
+## Tech stack
+
+- **Backend:** Node.js 20+, Express, MongoDB (replica set) + Mongoose, zod, JWT, bcryptjs, helmet, cors, express-rate-limit, qrcode, nanoid
+- **Frontend:** React + Vite, React Router, Tailwind CSS v4, Axios, Recharts, react-leaflet + OpenStreetMap, html5-qrcode, lucide-react
+- **Tests:** Jest, Supertest, mongodb-memory-server (in-memory **replica set**, so transactions are tested for real)
+- **External:** Open-Meteo forecast API (free, no key), used from Phase 3
+
+## Architecture
+
+```
+React (Vite)  ──REST + JWT──▶  Express API (one app)  ──▶  MongoDB replica set
+                                ├─ modules/auth, users, shelters, donations, inventory, needs   (M1)
+                                ├─ modules/allocation                                          (M3)
+                                ├─ modules/bundles, notifications                              (M4)
+                                ├─ modules/analytics                                           (M2)
+                                └─ shared/ (middleware, errors, transactions, event bus)
+```
+
+Modules talk only through each other's `index.js` exports and an in-process event bus. Details: [docs/modules.md](docs/modules.md) · [docs/api.md](docs/api.md) · [docs/database.md](docs/database.md) · [docs/allocation.md](docs/allocation.md).
+
+## Setup
+
+Prerequisites: Node.js 20+, and **either** Docker **or** a free MongoDB Atlas cluster.
+
+```bash
+# 1. Database (single-node replica set on localhost:27017)
+docker compose up -d
+#    If a local MongoDB Windows service already uses port 27017, stop it first
+#    or change the port mapping and MONGO_URI.
+
+# 2. API
+cd server
+cp .env.example .env        # then fill JWT_SECRET, QR_SECRET, SEED_DEFAULT_PASSWORD
+npm install
+npm run seed                # wipes and recreates sample data
+npm run dev                 # http://localhost:5000/api/health
+
+# 3. Web app (new terminal)
+cd client
+cp .env.example .env        # VITE_API_URL=http://localhost:5000/api
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+
+### Environment variables (server)
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `MONGO_URI` | yes | | Replica-set connection string |
+| `JWT_SECRET` | yes | | ≥ 32 chars. Signs login tokens |
+| `QR_SECRET` | yes | | ≥ 32 chars, different from `JWT_SECRET`. Signs pickup QR codes |
+| `CLIENT_URL` | | `http://localhost:5173` | Allowed CORS origin(s), comma separated |
+| `PORT` | | `5000` | API port |
+| `JWT_EXPIRES_IN` | | `1d` | Login session length |
+| `QR_TOKEN_TTL_HOURS` | | `24` | Pickup QR expiry |
+| `DELIVERY_OTP_TTL_MINUTES` | | `120` | Delivery code expiry |
+| `WEATHER_MODE` | | `live` | `live` or `off` (cold-wave boost) |
+| `SEED_DEFAULT_PASSWORD` | for seeding | | Password for all seeded accounts |
+| `COLLECTION_CENTRE_NAME` / `_LAT` / `_LNG` | | New Delhi | Map marker |
+
+The API refuses to start if a required variable is missing or invalid.
+
+## Seed accounts (sample data)
+
+`npm run seed` creates clearly labelled sample data (`[Seed]` names, `isSeed: true`). Every account uses `SEED_DEFAULT_PASSWORD` from `server/.env`.
+
+| Role | Email |
+|---|---|
+| Admin | `admin@seed.blanketrun` |
+| Donors | `donor1@seed.blanketrun` … `donor3@seed.blanketrun` |
+| Volunteers | `volunteer1@…` … `volunteer4@seed.blanketrun` (3 is offline) |
+| Shelters | `sheltera@…`, `shelterb@…`, `shelterc@…` (verified, the allocation worked example), `shelterd@seed.blanketrun` (unverified) |
+
+## Testing
+
+```bash
+cd server && npm test
+```
+
+Phase 1 has 41 tests covering:
+- Registration, login, password hashing (bcrypt cost 10)
+- JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
+- RBAC on every protected route, pagination and validation
+- Model invariants: non-negative inventory, append-only ledger, one active need per shelter and category, secrets never serialized
+- Transaction rollback, and two concurrent transactions on the same stock (exactly one commits, the other gets 409)
+
+## Demo (current phase)
+
+1. Open http://localhost:5173 and register as a Donor, Shelter or Volunteer, or log in with a seed account.
+2. Each role lands on its own dashboard with its own sidebar. Wrong-role URLs redirect to your own dashboard.
+3. Volunteer: toggle availability (saved to the database).
+4. Admin: **Users** lists every account with role filter and pagination.
+5. Everyone: **My profile** updates name and phone.
+
+The full 3-minute demo script (donate → allocate → double-claim → QR pickup → OTP delivery → donor timeline) is added in Phase 5.
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation: repo, models, auth, RBAC, UI shell, docs | ✅ |
+| 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | 🔜 |
+| 3 | Allocation engine, weather boost, transactional approval, double-claim tests | 🔜 |
+| 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | 🔜 |
+| 5 | Analytics, public impact, polish, end-to-end test, demo script | 🔜 |
+
+## Known limitations
+
+- Phone cameras can only scan QR codes over HTTPS or on localhost. The scan page will include a manual "paste code" fallback.
+- Single collection centre.
+
+## Future scope (not in the MVP)
+
+- AWS deployment (planned separately; the code is cloud-agnostic and fully env-configured)
+- LLM-based need parser (the rule-based parser sits behind a swappable `parseNeedMessage` interface)
+- Route optimisation for volunteers
+- SMS / email notifications
+- Multiple collection centres

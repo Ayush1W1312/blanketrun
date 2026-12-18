@@ -1,0 +1,121 @@
+# API contract
+
+Base URL: `/api`. JSON only. Authenticated routes need `Authorization: Bearer <token>` (JWT, 1 day).
+
+**Status legend:** ✅ implemented (Phase 1) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
+
+## Conventions
+
+```jsonc
+// success
+{ "success": true, "data": { }, "meta": { "page": 1, "limit": 20, "total": 42, "totalPages": 3 } }
+// error
+{ "success": false, "error": { "code": "INSUFFICIENT_STOCK", "message": "…", "details": [ ] } }
+```
+
+- Bodies are validated with zod. **Unknown fields are rejected** (400 `VALIDATION_ERROR`, `details: [{ path, message }]`).
+- List endpoints accept `?page=` (≥ 1) and `?limit=` (1–100, default 20) and return `meta`.
+- Ids are 24-char hex ObjectIds (400 `VALIDATION_ERROR`/`INVALID_ID` otherwise).
+- Concurrency: a request that loses a race returns **409** with a specific code (`ALREADY_PROCESSED`, `ALREADY_CLAIMED`, `INSUFFICIENT_STOCK`, `CONCURRENT_MODIFICATION`), never 500.
+- Secrets never appear in responses: `passwordHash`, `qrNonce`, `deliveryOtpHash`.
+- All error codes: `server/src/shared/utils/codes.js`.
+
+Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHORIZED`/`TOKEN_INVALID`/`TOKEN_EXPIRED`, 403 `FORBIDDEN`/`ACCOUNT_DISABLED`, 404 `NOT_FOUND`/`ROUTE_NOT_FOUND`, 413 `PAYLOAD_TOO_LARGE`, 429 `RATE_LIMITED`, 500 `INTERNAL_ERROR`.
+
+---
+
+## Health
+| | Method | Path | Auth | Response |
+|---|---|---|---|---|
+| ✅ | GET | `/health` | public | `{ status: "ok", time }` |
+
+## Auth (M1)
+| | Method | Path | Auth | Body | Response / errors |
+|---|---|---|---|---|---|
+| ✅ | POST | `/auth/register` | public, rate limited | `{ name, email, password (8–72), role: DONOR\|SHELTER\|VOLUNTEER, phone? }` | 201 `{ token, user }` · 409 `EMAIL_TAKEN` · ADMIN role → 400 |
+| ✅ | POST | `/auth/login` | public, rate limited (20/15 min) | `{ email, password }` | `{ token, user }` · 401 `INVALID_CREDENTIALS` · 403 `ACCOUNT_DISABLED` |
+| ✅ | GET | `/auth/me` | any | | `user` |
+
+`user` = `{ _id, name, email, role, phone?, shelterId, isAvailable, isActive, isSeed, createdAt, updatedAt }`
+
+## Users (M1)
+| | Method | Path | Auth | Body / query | Response |
+|---|---|---|---|---|---|
+| ✅ | PATCH | `/users/me` | any | `{ name?, phone? }` (≥ 1 field) | `user` |
+| ✅ | PATCH | `/users/me/availability` | VOLUNTEER | `{ isAvailable: boolean }` | `user` |
+| ✅ | GET | `/users` | ADMIN | `?role=&page=&limit=` | `user[]` + meta |
+
+## Shelters (M1)
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| 🔜 | POST | `/shelters` | SHELTER | `{ name, address, location: { lat, lng }, peopleServed, urgency? }`. One per user (409 `SHELTER_EXISTS`). Starts `verified: false`. Links `user.shelterId` |
+| 🔜 | GET | `/shelters` | ADMIN: all · others: verified only, limited fields (`_id, name, location, urgency`) | `?verified=&page=&limit=` |
+| 🔜 | GET | `/shelters/:id` | ADMIN, owner | full shelter |
+| 🔜 | PATCH | `/shelters/:id` | owner, ADMIN | `{ name?, address?, location?, peopleServed?, urgency? }` |
+| 🔜 | POST | `/shelters/:id/verify` | ADMIN | sets `verified, verifiedBy, verifiedAt` |
+
+## Donations (M1)
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| 🔜 | POST | `/donations` | DONOR | `{ items: [{ category, quantity ≥ 1, condition }], pickupAddress?, pickupLocation?: { lat, lng } }` → 201 donation (PENDING) |
+| 🔜 | GET | `/donations` | DONOR: own · ADMIN: all | `?status=&page=&limit=` |
+| 🔜 | GET | `/donations/:id/timeline` | owner DONOR, ADMIN | `{ donation, entries: [{ type, title, at, bundleCode?, shelterName?, quantity? }] }` (uses `bundles.getDonationTimeline`) |
+| 🔜 | POST | `/donations/:id/verify` | ADMIN | `{ acceptedItems: [{ category, quantity ≥ 0 }] }`. Each ≤ offered (400 `ACCEPTED_EXCEEDS_OFFERED`). Only PENDING (409 `DONATION_ALREADY_PROCESSED`). Transaction: inventory `available += qty`, ledger `DONATION_IN`. Emits `donation.verified`, `inventory.changed` |
+| 🔜 | POST | `/donations/:id/reject` | ADMIN | `{ reason }` |
+
+## Inventory (M1)
+| | Method | Path | Auth | Notes |
+|---|---|---|---|---|
+| 🔜 | GET | `/inventory` | ADMIN | `[{ category, available, reserved, distributed }]` |
+| 🔜 | GET | `/inventory/ledger` | ADMIN | `?category=&type=&page=&limit=`, newest first |
+| 🔜 | POST | `/inventory/adjust` | ADMIN | `{ category, delta (≠ 0), note (required) }`. Cannot go below 0 (409 `INSUFFICIENT_STOCK`). Ledger `ADJUST` |
+
+## Needs (M1)
+| | Method | Path | Auth | Notes |
+|---|---|---|---|---|
+| 🔜 | POST | `/needs` | SHELTER (shelter must exist) | `{ category, quantityNeeded ≥ 1, urgency, note?, source?: FORM\|MESSAGE, rawMessage? }`. 409 `NEED_EXISTS` if an active need for that category exists (edit it instead). Emits `need.updated` |
+| 🔜 | PATCH | `/needs/:id` | SHELTER owner | `{ quantityNeeded?, urgency?, note?, status?: CANCELLED }`. Records old→new in history. 409 `NEED_CLOSED` if fulfilled/cancelled. Emits `need.updated` |
+| 🔜 | GET | `/needs` | ADMIN: all · SHELTER: own | `?status=&category=&page=&limit=` |
+| 🔜 | POST | `/needs/parse` | SHELTER | `{ text }` → `{ items: [{ category, quantityNeeded, urgency }], confidence (0–1), unparsed }`. Not saved |
+
+## Allocation (M3)
+| | Method | Path | Auth | Notes |
+|---|---|---|---|---|
+| 🔜 | GET | `/allocations/priority?category=` | ADMIN | live ranking preview (lines without saving) |
+| 🔜 | POST | `/allocations/generate` | ADMIN | `{ category }` → DRAFT run. 409 `NOTHING_TO_ALLOCATE` if no stock or no unmet need |
+| 🔜 | GET | `/allocations` | ADMIN | `?category=&status=&page=&limit=` |
+| 🔜 | GET | `/allocations/:id` | ADMIN | run with lines and shelter names |
+| 🔜 | PATCH | `/allocations/:id/lines` | ADMIN | `{ lines: [{ shelterId, finalQty ≥ 0 }] }`. 400 `QTY_EXCEEDS_UNMET` / `QTY_EXCEEDS_STOCK`. 409 `STALE_ALLOCATION` if not DRAFT |
+| 🔜 | POST | `/allocations/:id/approve` | ADMIN | transaction (see allocation.md) → `{ run, bundles }`. 409 `ALREADY_PROCESSED` / `STALE_ALLOCATION` / `INSUFFICIENT_STOCK` / `CONCURRENT_MODIFICATION` |
+| 🔜 | POST | `/allocations/:id/discard` | ADMIN | DRAFT/STALE → DISCARDED |
+
+## Bundles (M4)
+| | Method | Path | Auth | Notes |
+|---|---|---|---|---|
+| 🔜 | GET | `/bundles` | ADMIN: all · VOLUNTEER: own + open (`?open=true`) · SHELTER: own | `?status=&page=&limit=` |
+| 🔜 | GET | `/bundles/:id` | same filter | bundle + statusHistory + verification logs |
+| 🔜 | POST | `/bundles/:id/claim` | VOLUNTEER (`isAvailable`, else 403 `VOLUNTEER_UNAVAILABLE`) | atomic RESERVED + no volunteer → ASSIGNED. 409 `ALREADY_CLAIMED` |
+| 🔜 | POST | `/bundles/:id/assign` | ADMIN | `{ volunteerId }`, same atomic condition |
+| 🔜 | POST | `/bundles/:id/unassign` | ADMIN | ASSIGNED → RESERVED |
+| 🔜 | POST | `/bundles/:id/cancel` | ADMIN | `{ reason }`. RESERVED/ASSIGNED → CANCELLED. `releaseStock`, attributions removed. 409 `INVALID_BUNDLE_STATE` |
+| 🔜 | GET | `/bundles/:id/qr` | ADMIN | `{ code, qrDataUrl }`. Payload = JWT `{ bid, nonce, purpose: "PICKUP", exp }` signed with `QR_SECRET` (TTL `QR_TOKEN_TTL_HOURS`) |
+| 🔜 | POST | `/bundles/verify-pickup` | VOLUNTEER, rate limited | `{ qrPayload }`. Errors: `QR_INVALID`, `QR_EXPIRED`, `QR_WRONG_PURPOSE`, `QR_REUSED`, `WRONG_VOLUNTEER`, `INVALID_BUNDLE_STATE`. Success: PICKED_UP, nonce rotated, OTP generated. Every attempt logged |
+| 🔜 | GET | `/bundles/:id/delivery-otp` | SHELTER owner, PICKED_UP | `{ otp, expiresAt }` (regenerated if expired) |
+| 🔜 | POST | `/bundles/:id/confirm-delivery` | assigned VOLUNTEER, rate limited | `{ otp }`. 5 attempts then `OTP_LOCKED`. Errors `OTP_INVALID`, `OTP_EXPIRED`. Success transaction: CONFIRMED, `distributeStock`, `applyNeedFulfillment`, `recordShelterDelivery`, stale runs |
+
+## Notifications (M4)
+| | Method | Path | Auth |
+|---|---|---|---|
+| 🔜 | GET | `/notifications` | any (own), `?unread=&page=&limit=` |
+| 🔜 | GET | `/notifications/unread-count` | any → `{ count }` |
+| 🔜 | PATCH | `/notifications/:id/read` | owner |
+| 🔜 | PATCH | `/notifications/read-all` | any |
+
+## Analytics (M2)
+| | Method | Path | Auth | Response |
+|---|---|---|---|---|
+| 🔜 | GET | `/analytics/overview` | ADMIN | totals: donations by status, units available/reserved/distributed, shelters verified/pending, active needs, bundles by status |
+| 🔜 | GET | `/analytics/category-stock` | ADMIN | `[{ category, available, reserved, distributed }]` |
+| 🔜 | GET | `/analytics/shelter-demand` | ADMIN | `[{ shelterId, name, needed, fulfilled, pending }]` |
+| 🔜 | GET | `/analytics/distribution-trend` | ADMIN | `[{ date, quantity }]`, confirmed per day, last 30 days |
+| 🔜 | GET | `/public/impact` | public | aggregates only: `{ itemsDistributed, sheltersServed, deliveriesConfirmed, donors }` |

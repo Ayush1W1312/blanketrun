@@ -1,0 +1,43 @@
+// Sidebar links per role. Fixed in Phase 1 so feature work never edits this file.
+import {
+  LayoutDashboard, HeartHandshake, ListChecks, Package, Warehouse, Building2, ClipboardList,
+  Scale, Boxes, Map, Users, Home, Truck, History, QrCode, KeyRound, UserCircle, ClipboardCheck,
+} from 'lucide-react';
+
+export const NAV = {
+  DONOR: [
+    { to: '/donor', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/donor/donate', label: 'Donate', icon: HeartHandshake },
+    { to: '/donor/donations', label: 'My donations', icon: ListChecks },
+  ],
+  SHELTER: [
+    { to: '/shelter', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/shelter/needs', label: 'Needs', icon: ClipboardList },
+    { to: '/shelter/bundles', label: 'Incoming bundles', icon: Package },
+    { to: '/shelter/history', label: 'History', icon: History },
+    { to: '/shelter/profile', label: 'Shelter profile', icon: Home },
+  ],
+  VOLUNTEER: [
+    { to: '/volunteer', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/volunteer/tasks', label: 'Open tasks', icon: ClipboardCheck },
+    { to: '/volunteer/my-tasks', label: 'My tasks', icon: Truck },
+    { to: '/volunteer/scan', label: 'Scan pickup', icon: QrCode },
+    { to: '/volunteer/confirm', label: 'Confirm delivery', icon: KeyRound },
+    { to: '/volunteer/history', label: 'History', icon: History },
+  ],
+  ADMIN: [
+    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/admin/donations', label: 'Donations', icon: HeartHandshake },
+    { to: '/admin/inventory', label: 'Inventory', icon: Warehouse },
+    { to: '/admin/shelters', label: 'Shelters', icon: Building2 },
+    { to: '/admin/needs', label: 'Needs', icon: ClipboardList },
+    { to: '/admin/allocation', label: 'Allocation', icon: Scale },
+    { to: '/admin/bundles', label: 'Bundles', icon: Boxes },
+    { to: '/admin/map', label: 'Map', icon: Map },
+    { to: '/admin/users', label: 'Users', icon: Users },
+  ],
+};
+
+export const PROFILE_LINK = { to: '/profile', label: 'My profile', icon: UserCircle };
+
+export const ROLE_LABEL = { DONOR: 'Donor', SHELTER: 'Shelter', VOLUNTEER: 'Volunteer', ADMIN: 'Admin' };
