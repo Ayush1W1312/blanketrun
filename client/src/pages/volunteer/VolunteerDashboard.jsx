@@ -29,7 +29,7 @@ export default function VolunteerDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Hi, ${user.name.split(' ')[0]}`} subtitle="Thank you for helping deliver warmth." />
+      <PageHeader title={`Hi, ${user.name.replace(/^\[Seed\]\s*/, '')}`} subtitle="Thank you for helping deliver warmth." />
       <Card>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
