@@ -2,7 +2,7 @@
 
 Base URL: `/api`. JSON only. Authenticated routes need `Authorization: Bearer <token>` (JWT, 1 day).
 
-**Status legend:** ✅ implemented (Phases 1–2) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
+**Status legend:** ✅ implemented (Phases 1–3) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
 
 ## Conventions
 
@@ -81,13 +81,13 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 ## Allocation (M3)
 | | Method | Path | Auth | Notes |
 |---|---|---|---|---|
-| 🔜 | GET | `/allocations/priority?category=` | ADMIN | live ranking preview (lines without saving) |
-| 🔜 | POST | `/allocations/generate` | ADMIN | `{ category }` → DRAFT run. 409 `NOTHING_TO_ALLOCATE` if no stock or no unmet need |
-| 🔜 | GET | `/allocations` | ADMIN | `?category=&status=&page=&limit=` |
-| 🔜 | GET | `/allocations/:id` | ADMIN | run with lines and shelter names |
-| 🔜 | PATCH | `/allocations/:id/lines` | ADMIN | `{ lines: [{ shelterId, finalQty ≥ 0 }] }`. 400 `QTY_EXCEEDS_UNMET` / `QTY_EXCEEDS_STOCK`. 409 `STALE_ALLOCATION` if not DRAFT |
-| 🔜 | POST | `/allocations/:id/approve` | ADMIN | transaction (see allocation.md) → `{ run, bundles }`. 409 `ALREADY_PROCESSED` / `STALE_ALLOCATION` / `INSUFFICIENT_STOCK` / `CONCURRENT_MODIFICATION` |
-| 🔜 | POST | `/allocations/:id/discard` | ADMIN | DRAFT/STALE → DISCARDED |
+| ✅ | GET | `/allocations/priority?category=` | ADMIN | live ranking preview: `{ category, stock, weather: { source, applied }, lines }` (not saved) |
+| ✅ | POST | `/allocations/generate` | ADMIN | `{ category }` → 201 DRAFT run (older drafts of the category become STALE). 409 `NOTHING_TO_ALLOCATE` if no stock or no unmet need |
+| ✅ | GET | `/allocations` | ADMIN | `?category=&status=&page=&limit=`, newest first, each with `shelters` and `totalQty` |
+| ✅ | GET | `/allocations/:id` | ADMIN | run with lines and shelter names, `currentStock`, and `bundles` once approved |
+| ✅ | PATCH | `/allocations/:id/lines` | ADMIN | `{ lines: [{ shelterId, finalQty ≥ 0 }] }`. 400 `QTY_EXCEEDS_UNMET` / `QTY_EXCEEDS_STOCK`. 409 `STALE_ALLOCATION` if not DRAFT |
+| ✅ | POST | `/allocations/:id/approve` | ADMIN | transaction (see allocation.md) → `{ run, bundles }`. 400 if every quantity is 0. 409 `ALREADY_PROCESSED` / `STALE_ALLOCATION` / `INSUFFICIENT_STOCK` / `CONCURRENT_MODIFICATION` |
+| ✅ | POST | `/allocations/:id/discard` | ADMIN | DRAFT/STALE → DISCARDED |
 
 ## Bundles (M4)
 | | Method | Path | Auth | Notes |

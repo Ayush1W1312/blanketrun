@@ -24,7 +24,7 @@ To build a page, **replace the page file**. App.jsx already routes to it. To bui
 
 ## Integration functions (agreed signatures)
 
-inventory, needs, shelters and donations are implemented (Phase 2). allocation, bundles, notifications and analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+inventory, needs, shelters, donations (Phase 2) and allocation plus the bundles allocation contract (Phase 3) are implemented. The remaining bundles functions, notifications and analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
 
 ### inventory (M1, implemented)
 | Function | Behaviour |
@@ -35,7 +35,7 @@ inventory, needs, shelters and donations are implemented (Phase 2). allocation, 
 | `reserveStock(category, qty, { session, refType, refId, actorId, note })` | atomic `available −= qty, reserved += qty` with condition `available ≥ qty`; ledger `RESERVE`; else 409 `INSUFFICIENT_STOCK` |
 | `releaseStock(category, qty, opts)` | `reserved −= qty, available += qty` (condition `reserved ≥ qty`); ledger `RELEASE` |
 | `distributeStock(category, qty, opts)` | `reserved −= qty, distributed += qty` (condition `reserved ≥ qty`); ledger `DISTRIBUTE` |
-| `emitInventoryChanged({ category, type, quantity, refType, refId })` | emits `inventory.changed`. Call after commit |
+| `emitInventoryChanged(category, type, quantity, refType, refId)` | emits `inventory.changed`. Call after commit |
 
 ### needs (M1, implemented)
 | Function | Behaviour |
@@ -64,12 +64,13 @@ inventory, needs, shelters and donations are implemented (Phase 2). allocation, 
 |---|---|
 | `markRunsStale(category, { session })` | every `DRAFT` run of the category becomes `STALE` |
 
-### bundles (M4)
+### bundles (M4: allocation contract implemented in Phase 3)
 | Function | Behaviour |
 |---|---|
-| `createReservedBundles({ run, lines, session, actorId })` | one `RESERVED` bundle per line with `finalQty > 0` (unique `BR-XXXX` code, `qrNonce`) plus FIFO `DonationAttribution` rows. Returns `{ bundles: [{ bundleId, code, shelterId, quantity }], donorIds }`. Called by M3 inside the approve transaction |
-| `getPendingQtyByShelter(category)` | `{ [shelterId]: qty }` over `RESERVED`/`ASSIGNED`/`PICKED_UP` bundles. Used by the engine for `pending` |
-| `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route |
+| `createReservedBundles({ run, lines, session, actorId })` | one `RESERVED` bundle per line with `finalQty > 0` (unique `BR-XXXXXX` code, `qrNonce`) plus FIFO `DonationAttribution` rows. Returns `{ bundles: [{ bundleId, code, shelterId, quantity }], donorIds }`. Called by M3 inside the approve transaction |
+| `getPendingQtyByShelter(category, { session }?)` | `{ [shelterId]: qty }` over `RESERVED`/`ASSIGNED`/`PICKED_UP` bundles. Used by the engine for `pending` |
+| `listBundlesByRun(runId)` | bundles created by an allocation run, with shelter names (admin run view) |
+| `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route (Phase 4) |
 
 ### notifications (M4)
 `registerSubscribers()` is called once in `app.js`. Other modules never write notifications directly.

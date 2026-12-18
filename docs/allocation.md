@@ -1,6 +1,6 @@
 # Allocation engine
 
-Owner: **M3**. Status: algorithm specified, implementation planned for Phase 3.
+Owner: **M3**. Status: implemented (Phase 3). Code: `server/src/modules/allocation/engine.js` (pure functions), `allocation.service.js` (runs), `weather.service.js`. Tests: `server/tests/allocation.test.js` (worked example, 500 random invariant cases, stale detection, concurrent approvals).
 
 The engine is deterministic and rule-based: the same inputs always produce the same output, and every line carries a plain-English explanation. No machine learning is involved. An admin always reviews, can edit, and must approve a run before anything is reserved.
 
@@ -70,4 +70,6 @@ Example explanation string:
   3. `bundles.createReservedBundles(...)` creates bundles, codes, nonces and FIFO attributions.
   4. Events are emitted only after commit.
 - MongoDB write conflicts between concurrent approvals become 409 `CONCURRENT_MODIFICATION` (see `shared/utils/transaction.js`), never 500.
-- Any `need.updated`, `inventory.changed` or bundle change in a category marks that category's `DRAFT` runs `STALE`.
+- Any `need.updated`, `inventory.changed`, `bundle.cancelled` or `bundle.confirmed` in a category marks that category's `DRAFT` runs `STALE`. Generating a new draft also marks older drafts of the category `STALE`.
+- Events are asynchronous, so approve does not rely on them alone: inside the transaction it re-reads every line's live unmet need (needed − fulfilled − pending) and refuses with 409 `STALE_ALLOCATION` if any line no longer fits.
+- Weather: a shelter whose forecast could not be fetched gets no boost (its `minTempC` is null). The run records `open-meteo` if at least one forecast was fetched, otherwise `unavailable`.

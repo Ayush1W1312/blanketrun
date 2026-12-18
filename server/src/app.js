@@ -51,6 +51,7 @@ app.use('/api/notifications', notificationsModule.router);
 app.use('/api/analytics', analyticsModule.router);
 app.use('/api/public', analyticsModule.publicRouter);
 
+allocationModule.registerSubscribers();
 notificationsModule.registerSubscribers();
 
 app.use(notFound);

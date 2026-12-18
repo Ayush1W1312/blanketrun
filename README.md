@@ -4,7 +4,7 @@
 
 A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
 
-> **Build status: Phase 2 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, and shelter needs (including the Hinglish message parser) work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
+> **Build status: Phase 3 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser) and the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles) work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
 
 ## Problem
 
@@ -98,7 +98,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 70 tests covering:
+The suite has 91 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -107,6 +107,9 @@ The suite has 70 tests covering:
 - Donation verify: partial acceptance, stock + ledger in one transaction, double verify → 409, events after commit
 - Inventory adjust, shelter create/verify and visibility rules, need create/update/cancel and one-active-need rule
 - Hinglish need parser: categories, numbers, urgency phrases, unparsed text
+- Allocation engine: the docs/allocation.md worked example (A=43, B=6, C=51), caps, pending bundles, weather thresholds, 500 random invariant cases
+- Weather: off mode, 3-day minimum, 1-hour cache, API failure never blocks
+- Allocation runs: edit limits, approve (stock reserved, bundles, FIFO donor attribution), stale detection, 5 concurrent approvals (exactly one wins), two drafts racing for the same stock
 
 ## Demo (current phase)
 
@@ -119,6 +122,7 @@ The suite has 70 tests covering:
 7. Admin: **Donations** → Verify (accept fewer if some are unusable) → **Inventory** shows the new stock and ledger rows.
 8. Shelter: **Shelter profile** (pick location on the map) → **Needs** → type "humein 40 kambal chahiye urgent, 15 sweater bhi" → Read my message → Save.
 9. Admin: **Shelters** → Verify a new shelter. **Needs** lists active needs across shelters.
+10. Admin: **Allocation** → Blankets → see the live ranking with reasons → **Generate draft** → edit a quantity → Save → **Approve & reserve**. Inventory now shows the stock as reserved and three bundles with codes are created.
 
 The full 3-minute demo script (donate → allocate → double-claim → QR pickup → OTP delivery → donor timeline) is added in Phase 5.
 
@@ -128,7 +132,7 @@ The full 3-minute demo script (donate → allocate → double-claim → QR picku
 |---|---|---|
 | 1 | Foundation: repo, models, auth, RBAC, UI shell, docs | ✅ |
 | 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | ✅ |
-| 3 | Allocation engine, weather boost, transactional approval, double-claim tests | 🔜 |
+| 3 | Allocation engine, weather boost, transactional approval, double-approval tests | ✅ |
 | 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | 🔜 |
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | 🔜 |
 

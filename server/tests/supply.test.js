@@ -5,10 +5,13 @@ const app = require('../src/app');
 const eventBus = require('../src/shared/events/eventBus');
 const { startDB, clearDB, stopDB } = require('./helpers/db');
 const { createUser, bearer } = require('./helpers/factory');
+const { snapshotListeners } = require('./helpers/events');
+
+const removeTestListeners = snapshotListeners();
 
 beforeAll(startDB);
 afterEach(async () => {
-  eventBus._bus.removeAllListeners();
+  removeTestListeners();
   await clearDB();
 });
 afterAll(stopDB);

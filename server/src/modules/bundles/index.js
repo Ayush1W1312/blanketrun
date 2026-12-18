@@ -1,8 +1,11 @@
 'use strict';
-// Public interface of the bundles module (owner: M4, Phase 4).
+// Public interface of the bundles module (owner: M4).
+// Phase 3: the allocation contract (createReservedBundles, getPendingQtyByShelter).
+// Phase 4: routes (claim, QR pickup, OTP delivery) and the donor timeline.
 require('./bundle.model');
 require('./verificationLog.model');
 require('./donationAttribution.model');
+const service = require('./bundles.service');
 const notImplementedRouter = require('../../shared/middleware/notImplemented');
 const todo = require('../../shared/utils/notImplementedFn');
 
@@ -14,9 +17,11 @@ module.exports = {
    * qrNonce) plus FIFO DonationAttribution rows. Called by allocation approve
    * inside its transaction. Returns { bundles: [{ bundleId, code, shelterId, quantity }], donorIds }.
    */
-  createReservedBundles: todo('bundles.createReservedBundles', 'M4'),
-  /** (category) => total quantity per shelterId in RESERVED/ASSIGNED/PICKED_UP bundles: { [shelterId]: qty } */
-  getPendingQtyByShelter: todo('bundles.getPendingQtyByShelter', 'M4'),
+  createReservedBundles: service.createReservedBundles,
+  /** (category, { session }?) => total quantity per shelterId in RESERVED/ASSIGNED/PICKED_UP bundles: { [shelterId]: qty } */
+  getPendingQtyByShelter: service.getPendingQtyByShelter,
+  /** (runId) => bundles created by that run, with shelter names */
+  listBundlesByRun: service.listByRun,
   /** (donationId) => timeline entries for the donor transparency page */
   getDonationTimeline: todo('bundles.getDonationTimeline', 'M4'),
 };
