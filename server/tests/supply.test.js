@@ -166,7 +166,7 @@ describe('Donations -> inventory + ledger', () => {
     await request(app).get(`/api/donations/${mine._id}/timeline`).set(bearer(d2.token)).expect(403);
     const tl = await request(app).get(`/api/donations/${mine._id}/timeline`).set(bearer(d1.token)).expect(200);
     expect(tl.body.data.entries[0]).toMatchObject({ type: 'PENDING', title: 'Donation submitted' });
-    expect(tl.body.data.distributionAvailable).toBe(false); // bundles module arrives in Phase 4
+    expect(tl.body.data).toMatchObject({ distributionAvailable: true, distribution: [] }); // not allocated yet
   });
 
   test('only donors can donate; validation rejects bad items', async () => {

@@ -24,7 +24,7 @@ To build a page, **replace the page file**. App.jsx already routes to it. To bui
 
 ## Integration functions (agreed signatures)
 
-inventory, needs, shelters, donations (Phase 2) and allocation plus the bundles allocation contract (Phase 3) are implemented. The remaining bundles functions, notifications and analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+inventory, needs, shelters, donations (Phase 2) allocation (Phase 3), bundles and notifications (Phase 4) are implemented. The analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
 
 ### inventory (M1, implemented)
 | Function | Behaviour |
@@ -54,26 +54,36 @@ inventory, needs, shelters, donations (Phase 2) and allocation plus the bundles 
 ### donations (M1, implemented)
 | Function | Behaviour |
 |---|---|
+| `getDonorIds(donationIds)` | distinct donor ids (strings) |
 | `listVerifiedForAttribution(category, { session })` | verified donations oldest `verifiedAt` first: `[{ donationId, donorId, acceptedQty }]` |
 
 ### users (M1, implemented)
-`createUser`, `findByEmailWithPassword`, `emailExists`, `getUserById`, `linkShelter(userId, shelterId, { session })`, `getAdminIds()`
+`createUser`, `findByEmailWithPassword`, `emailExists`, `getUserById`, `linkShelter(userId, shelterId, { session })`, `getAdminIds()`, `getVolunteerIds({ availableOnly })`
 
 ### allocation (M3)
 | Function | Behaviour |
 |---|---|
 | `markRunsStale(category, { session })` | every `DRAFT` run of the category becomes `STALE` |
 
-### bundles (M4: allocation contract implemented in Phase 3)
+### bundles (M4, implemented)
 | Function | Behaviour |
 |---|---|
 | `createReservedBundles({ run, lines, session, actorId })` | one `RESERVED` bundle per line with `finalQty > 0` (unique `BR-XXXXXX` code, `qrNonce`) plus FIFO `DonationAttribution` rows. Returns `{ bundles: [{ bundleId, code, shelterId, quantity }], donorIds }`. Called by M3 inside the approve transaction |
 | `getPendingQtyByShelter(category, { session }?)` | `{ [shelterId]: qty }` over `RESERVED`/`ASSIGNED`/`PICKED_UP` bundles. Used by the engine for `pending` |
 | `listBundlesByRun(runId)` | bundles created by an allocation run, with shelter names (admin run view) |
-| `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route (Phase 4) |
+| `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route. Entries: `{ type, title, description, at, bundleCode, bundleStatus, shelterName, quantity, category }`, oldest first |
 
 ### notifications (M4)
 `registerSubscribers()` is called once in `app.js`. Other modules never write notifications directly.
+
+| Event | Who is notified |
+|---|---|
+| `donation.verified` | the donor |
+| `allocation.approved` | each shelter that gets a bundle, available volunteers, the attributed donors |
+| `bundle.claimed` | the shelter (and the volunteer when an admin assigned it) |
+| `bundle.pickedUp` | the shelter |
+| `bundle.confirmed` | the attributed donors, admins |
+| `bundle.cancelled` | the shelter and the volunteer |
 
 ## Events (`shared/events/eventBus.js`)
 

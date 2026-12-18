@@ -2,7 +2,7 @@
 
 Base URL: `/api`. JSON only. Authenticated routes need `Authorization: Bearer <token>` (JWT, 1 day).
 
-**Status legend:** ✅ implemented (Phases 1–3) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
+**Status legend:** ✅ implemented (Phases 1–4) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
 
 ## Conventions
 
@@ -92,24 +92,24 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 ## Bundles (M4)
 | | Method | Path | Auth | Notes |
 |---|---|---|---|---|
-| 🔜 | GET | `/bundles` | ADMIN: all · VOLUNTEER: own + open (`?open=true`) · SHELTER: own | `?status=&page=&limit=` |
-| 🔜 | GET | `/bundles/:id` | same filter | bundle + statusHistory + verification logs |
-| 🔜 | POST | `/bundles/:id/claim` | VOLUNTEER (`isAvailable`, else 403 `VOLUNTEER_UNAVAILABLE`) | atomic RESERVED + no volunteer → ASSIGNED. 409 `ALREADY_CLAIMED` |
-| 🔜 | POST | `/bundles/:id/assign` | ADMIN | `{ volunteerId }`, same atomic condition |
-| 🔜 | POST | `/bundles/:id/unassign` | ADMIN | ASSIGNED → RESERVED |
-| 🔜 | POST | `/bundles/:id/cancel` | ADMIN | `{ reason }`. RESERVED/ASSIGNED → CANCELLED. `releaseStock`, attributions removed. 409 `INVALID_BUNDLE_STATE` |
-| 🔜 | GET | `/bundles/:id/qr` | ADMIN | `{ code, qrDataUrl }`. Payload = JWT `{ bid, nonce, purpose: "PICKUP", exp }` signed with `QR_SECRET` (TTL `QR_TOKEN_TTL_HOURS`) |
-| 🔜 | POST | `/bundles/verify-pickup` | VOLUNTEER, rate limited | `{ qrPayload }`. Errors: `QR_INVALID`, `QR_EXPIRED`, `QR_WRONG_PURPOSE`, `QR_REUSED`, `WRONG_VOLUNTEER`, `INVALID_BUNDLE_STATE`. Success: PICKED_UP, nonce rotated, OTP generated. Every attempt logged |
-| 🔜 | GET | `/bundles/:id/delivery-otp` | SHELTER owner, PICKED_UP | `{ otp, expiresAt }` (regenerated if expired) |
-| 🔜 | POST | `/bundles/:id/confirm-delivery` | assigned VOLUNTEER, rate limited | `{ otp }`. 5 attempts then `OTP_LOCKED`. Errors `OTP_INVALID`, `OTP_EXPIRED`. Success transaction: CONFIRMED, `distributeStock`, `applyNeedFulfillment`, `recordShelterDelivery`, stale runs |
+| ✅ | GET | `/bundles` | ADMIN: all · VOLUNTEER: own, or open tasks with `?open=true` (RESERVED, unassigned, oldest first) · SHELTER: own | `?status=A,B&category=&page=&limit=`; shelter (name, address, location) and volunteer (name, phone) populated |
+| ✅ | GET | `/bundles/:id` | same filter (others get 404) | bundle + statusHistory; ADMIN also gets `verificationLogs` |
+| ✅ | POST | `/bundles/:id/claim` | VOLUNTEER (`isAvailable`, else 403 `VOLUNTEER_UNAVAILABLE`) | atomic RESERVED + no volunteer → ASSIGNED. 409 `ALREADY_CLAIMED` |
+| ✅ | POST | `/bundles/:id/assign` | ADMIN | `{ volunteerId }`, same atomic condition; the volunteer must be available (403 `VOLUNTEER_UNAVAILABLE`) |
+| ✅ | POST | `/bundles/:id/unassign` | ADMIN | ASSIGNED → RESERVED (open again). Else 409 `INVALID_BUNDLE_STATE` |
+| ✅ | POST | `/bundles/:id/cancel` | ADMIN | `{ reason }`. RESERVED/ASSIGNED → CANCELLED. `releaseStock`, attributions removed. 409 `INVALID_BUNDLE_STATE` |
+| ✅ | GET | `/bundles/:id/qr` | ADMIN, RESERVED/ASSIGNED only | `{ code, qrDataUrl, payload, expiresAt }` (`payload` = the token text for the paste fallback). Payload = JWT `{ bid, nonce, purpose: "PICKUP", exp }` signed with `QR_SECRET` (TTL `QR_TOKEN_TTL_HOURS`) |
+| ✅ | POST | `/bundles/verify-pickup` | VOLUNTEER, rate limited | `{ qrPayload }`. Errors: `QR_INVALID`, `QR_EXPIRED`, `QR_WRONG_PURPOSE`, `QR_REUSED`, `WRONG_VOLUNTEER`, `INVALID_BUNDLE_STATE`. Statuses: 400 for invalid/expired/wrong purpose, 409 reused/state, 403 wrong volunteer. Success: PICKED_UP, nonce rotated, OTP issued. Every attempt logged |
+| ✅ | GET | `/bundles/:id/delivery-otp` | SHELTER owner, PICKED_UP | `{ otp, expiresAt, attemptsLeft }`. Same code on every call until it expires; a new one after expiry or lock. Only a hash is stored (the code is HMAC-derived from bundle id + expiry) |
+| ✅ | POST | `/bundles/:id/confirm-delivery` | assigned VOLUNTEER, rate limited | `{ otp }`. 5 attempts then 423 `OTP_LOCKED`. Errors 400 `OTP_INVALID` (`details.attemptsLeft`), 400 `OTP_EXPIRED`, 403 `WRONG_VOLUNTEER`. Success transaction: CONFIRMED, `distributeStock`, `applyNeedFulfillment`, `recordShelterDelivery`, stale runs |
 
 ## Notifications (M4)
 | | Method | Path | Auth |
 |---|---|---|---|
-| 🔜 | GET | `/notifications` | any (own), `?unread=&page=&limit=` |
-| 🔜 | GET | `/notifications/unread-count` | any → `{ count }` |
-| 🔜 | PATCH | `/notifications/:id/read` | owner |
-| 🔜 | PATCH | `/notifications/read-all` | any |
+| ✅ | GET | `/notifications` | any (own), `?unread=&page=&limit=` |
+| ✅ | GET | `/notifications/unread-count` | any → `{ count }` |
+| ✅ | PATCH | `/notifications/:id/read` | owner |
+| ✅ | PATCH | `/notifications/read-all` | any |
 
 ## Analytics (M2)
 | | Method | Path | Auth | Response |

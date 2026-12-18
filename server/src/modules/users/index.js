@@ -11,4 +11,6 @@ module.exports = {
   getUserById: service.getById,
   linkShelter: service.linkShelter,
   getAdminIds: service.getAdminIds,
+  /** ({ availableOnly }?) => active volunteer ids */
+  getVolunteerIds: service.getVolunteerIds,
 };

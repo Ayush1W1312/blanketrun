@@ -11,4 +11,6 @@ module.exports = {
    * bundles.createReservedBundles for FIFO attribution.
    */
   listVerifiedForAttribution: service.listVerifiedForAttribution,
+  /** (donationIds) => distinct donor ids (strings) */
+  getDonorIds: service.getDonorIds,
 };

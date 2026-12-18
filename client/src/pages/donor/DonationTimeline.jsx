@@ -1,5 +1,5 @@
-// Owner: M2. Phase 2 shows submission and verification; Phase 4 adds the
-// bundle steps (reserved -> picked up -> delivery confirmed by shelter).
+// Owner: M2. Submission and verification, then every bundle step from the
+// bundles module (reserved -> picked up -> delivery confirmed by the shelter).
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
@@ -8,6 +8,8 @@ import { Badge, Card, PageSpinner, Timeline } from '../../components/ui';
 import { donationsApi } from '../../api/donations';
 import useAsync from '../../lib/useAsync';
 import { CATEGORY_LABEL, fmtDateTime } from '../../lib/constants';
+
+const PROGRESS = { RESERVED: 0, ASSIGNED: 0, PICKED_UP: 1, CONFIRMED: 2 };
 
 const UPCOMING = [
   { key: 'u-reserved', title: 'Reserved for a shelter', description: 'The allocation engine assigns your items to the shelters with the greatest need.' },
@@ -34,10 +36,15 @@ export default function DonationTimeline() {
     })),
     ...distribution.map((d, i) => ({ key: `d-${i}`, title: d.title, description: d.description, at: d.at, state: 'done' })),
   ];
+
+  // One row per bundle with its latest status (entries are oldest first).
+  const bundles = [...distribution.reduce((m, d) => m.set(d.bundleCode, d), new Map()).values()];
+  const active = bundles.filter((b) => b.bundleStatus !== 'CANCELLED');
+  const slowest = active.length ? Math.min(...active.map((b) => PROGRESS[b.bundleStatus])) : -1;
   if (!rejected) {
     const remaining = donation.status === 'PENDING'
       ? [{ key: 'u-verify', title: 'Verification at collection centre', description: 'An admin checks the items and accepts what can be distributed.' }, ...UPCOMING]
-      : UPCOMING.slice(distribution.length ? UPCOMING.length : 0);
+      : UPCOMING.slice(slowest + 1);
     remaining.forEach((u, i) => items.push({ ...u, state: i === 0 ? 'current' : 'upcoming' }));
   }
 
@@ -49,6 +56,7 @@ export default function DonationTimeline() {
       <PageHeader title="Where your donation is" subtitle={`Submitted ${fmtDateTime(donation.createdAt)}`} action={<Badge status={donation.status} />} />
       <div className="grid gap-6 md:grid-cols-[1fr_260px]">
         <Card title="Journey"><Timeline items={items} /></Card>
+        <div className="space-y-6">
         <Card title="Items">
           <ul className="space-y-3 text-sm">
             {donation.items.map((it, i) => {
@@ -65,6 +73,25 @@ export default function DonationTimeline() {
             })}
           </ul>
         </Card>
+        {bundles.length > 0 && (
+          <Card title="Where it went">
+            <ul className="space-y-3 text-sm">
+              {bundles.map((b) => (
+                <li key={b.bundleCode} className="flex items-start justify-between gap-2">
+                  <span>
+                    <span className="block font-medium text-navy-900">{b.shelterName?.replace(/^\[Seed\]\s*/, '')}</span>
+                    <span className="font-mono text-xs text-slate-500">{b.bundleCode}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-medium">{b.quantity}</span>
+                    <Badge status={b.bundleStatus}>{b.bundleStatus.replace('_', ' ')}</Badge>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        </div>
       </div>
     </div>
   );

@@ -1,10 +1,12 @@
 // Owner: M4. Availability toggle is live (PATCH /api/users/me/availability).
-// Phase 4 adds task counts and the current delivery here.
+// Task counts come from the bundles API.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, Power } from 'lucide-react';
+import { ClipboardCheck, History, Power, Truck } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
-import { Button, Card, cn, useToast } from '../../components/ui';
+import { Button, Card, StatCard, cn, useToast } from '../../components/ui';
+import { bundlesApi } from '../../api/bundles';
+import useAsync from '../../lib/useAsync';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/users';
 
@@ -13,6 +15,14 @@ export default function VolunteerDashboard() {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
   const available = Boolean(user.isAvailable);
+  const counts = useAsync(async () => {
+    const [open, mine, done] = await Promise.all([
+      bundlesApi.list({ open: true, limit: 1 }),
+      bundlesApi.list({ status: 'ASSIGNED,PICKED_UP', limit: 1 }),
+      bundlesApi.list({ status: 'CONFIRMED', limit: 1 }),
+    ]);
+    return { open: open.meta.total, mine: mine.meta.total, done: done.meta.total };
+  }, []);
 
   const toggle = async () => {
     setSaving(true);
@@ -48,14 +58,11 @@ export default function VolunteerDashboard() {
           </Button>
         </div>
       </Card>
-      <Card title="Delivery tasks">
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-slate-600">Browse bundles waiting for a volunteer.</p>
-          <Link to="/volunteer/tasks" className="inline-flex items-center gap-2 text-sm font-medium text-ember-600 hover:text-ember-700">
-            <ClipboardCheck className="h-4 w-4" aria-hidden /> Open tasks
-          </Link>
-        </div>
-      </Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Link to="/volunteer/tasks"><StatCard label="Open tasks" value={counts.data?.open ?? '-'} icon={ClipboardCheck} tone="ember" loading={counts.loading} /></Link>
+        <Link to="/volunteer/my-tasks"><StatCard label="My active deliveries" value={counts.data?.mine ?? '-'} icon={Truck} loading={counts.loading} /></Link>
+        <Link to="/volunteer/history"><StatCard label="Delivered" value={counts.data?.done ?? '-'} icon={History} tone="ice" loading={counts.loading} /></Link>
+      </div>
     </div>
   );
 }

@@ -69,7 +69,16 @@ async function getAdminIds() {
   return admins.map((a) => a._id);
 }
 
+/** Active volunteers (optionally only those marked available). */
+async function getVolunteerIds({ availableOnly = false } = {}) {
+  const filter = { role: 'VOLUNTEER', isActive: true };
+  if (availableOnly) filter.isAvailable = true;
+  const rows = await User.find(filter).select('_id').lean();
+  return rows.map((r) => r._id);
+}
+
 module.exports = {
+  getVolunteerIds,
   createUser,
   findByEmailWithPassword,
   emailExists,

@@ -1,0 +1,120 @@
+'use strict';
+/**
+ * Turns domain events into in-app notifications. Other modules never write
+ * notifications; they emit events (after commit) and this file decides who hears about it.
+ */
+const eventBus = require('../../shared/events/eventBus');
+const users = require('../users');
+const shelters = require('../shelters');
+const { notify } = require('./notifications.service');
+
+const { EVENTS } = eventBus;
+const LABEL = { BLANKET: 'blankets', JACKET: 'jackets', SWEATER: 'sweaters', CAP_GLOVES: 'caps & gloves' };
+
+async function shelterInfo(shelterId) {
+  try {
+    const s = await shelters.getShelterById(shelterId);
+    return { name: s.name, userId: s.adminUserId };
+  } catch {
+    return { name: 'a shelter', userId: null };
+  }
+}
+
+let registered = false;
+function registerSubscribers() {
+  if (registered) return;
+  registered = true;
+
+  eventBus.on(EVENTS.DONATION_VERIFIED, async (p) => {
+    const total = p.acceptedItems.reduce((s, i) => s + i.quantity, 0);
+    await notify([p.donorId], {
+      type: EVENTS.DONATION_VERIFIED,
+      title: total > 0 ? 'Donation verified' : 'Donation checked',
+      message: total > 0 ? `${total} item${total === 1 ? '' : 's'} accepted into stock. We will tell you where they go.` : 'None of the items could be accepted this time.',
+      link: `/donor/donations/${p.donationId}`,
+    });
+  });
+
+  eventBus.on(EVENTS.ALLOCATION_APPROVED, async (p) => {
+    const label = LABEL[p.category];
+    for (const b of p.bundles) {
+      const s = await shelterInfo(b.shelterId);
+      await notify([s.userId], {
+        type: EVENTS.ALLOCATION_APPROVED,
+        title: 'Supplies reserved for you',
+        message: `${b.quantity} ${label} are reserved for ${s.name}. A volunteer will bring them.`,
+        link: '/shelter/bundles',
+      });
+    }
+    await notify(await users.getVolunteerIds({ availableOnly: true }), {
+      type: EVENTS.ALLOCATION_APPROVED,
+      title: 'New delivery tasks',
+      message: `${p.bundles.length} new ${label} bundle${p.bundles.length === 1 ? '' : 's'} need a volunteer.`,
+      link: '/volunteer/tasks',
+    });
+    await notify(p.donorIds, {
+      type: EVENTS.ALLOCATION_APPROVED,
+      title: 'Your donation is on its way',
+      message: `Your ${label} have been reserved for shelters in need.`,
+      link: '/donor/donations',
+    });
+  });
+
+  eventBus.on(EVENTS.BUNDLE_CLAIMED, async (p) => {
+    const s = await shelterInfo(p.shelterId);
+    const volunteer = await users.getUserById(p.volunteerId).catch(() => null);
+    await notify([s.userId], {
+      type: EVENTS.BUNDLE_CLAIMED,
+      title: 'Volunteer assigned',
+      message: `${volunteer?.name || 'A volunteer'} will deliver your bundle.`,
+      link: '/shelter/bundles',
+    });
+    if (p.byAdmin) {
+      await notify([p.volunteerId], {
+        type: EVENTS.BUNDLE_CLAIMED,
+        title: 'Delivery assigned to you',
+        message: `An admin assigned you a delivery to ${s.name}.`,
+        link: '/volunteer/my-tasks',
+      });
+    }
+  });
+
+  eventBus.on(EVENTS.BUNDLE_PICKED_UP, async (p) => {
+    const s = await shelterInfo(p.shelterId);
+    await notify([s.userId], {
+      type: EVENTS.BUNDLE_PICKED_UP,
+      title: 'Delivery on the way',
+      message: 'Your bundle was picked up. Open it when the volunteer arrives and share the delivery code.',
+      link: '/shelter/bundles',
+    });
+  });
+
+  eventBus.on(EVENTS.BUNDLE_CONFIRMED, async (p) => {
+    const s = await shelterInfo(p.shelterId);
+    await notify(p.donorIds, {
+      type: EVENTS.BUNDLE_CONFIRMED,
+      title: 'Your donation was delivered',
+      message: `${s.name} confirmed receiving ${p.quantity} ${LABEL[p.category]}. Thank you!`,
+      link: '/donor/donations',
+    });
+    await notify(await users.getAdminIds(), {
+      type: EVENTS.BUNDLE_CONFIRMED,
+      title: 'Delivery confirmed',
+      message: `${s.name} confirmed ${p.quantity} ${LABEL[p.category]}.`,
+      link: '/admin/bundles',
+    });
+  });
+
+  eventBus.on(EVENTS.BUNDLE_CANCELLED, async (p) => {
+    const s = await shelterInfo(p.shelterId);
+    const msg = {
+      type: EVENTS.BUNDLE_CANCELLED,
+      title: 'Delivery cancelled',
+      message: `A bundle of ${p.quantity} ${LABEL[p.category]} for ${s.name} was cancelled: ${p.reason}`,
+    };
+    await notify([s.userId], { ...msg, link: '/shelter/bundles' });
+    await notify([p.volunteerId], { ...msg, link: '/volunteer/my-tasks' });
+  });
+}
+
+module.exports = { registerSubscribers };

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { cn } from './cn';
 import { Field, fieldClass } from './Input';
 
-/** options: [{ value, label }] */
+/** options: [{ value, label, disabled? }] */
 export default function Select({ label, hint, error, required, options = [], placeholder, className, id: idProp, ...props }) {
   const autoId = useId();
   const id = idProp || autoId;
@@ -21,7 +21,7 @@ export default function Select({ label, hint, error, required, options = [], pla
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
+          <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
         ))}
       </select>
     </Field>

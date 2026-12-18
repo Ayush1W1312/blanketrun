@@ -4,7 +4,7 @@
 
 A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
 
-> **Build status: Phase 3 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser) and the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles) work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
+> **Build status: Phase 4 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser) the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles), volunteer delivery with signed-QR pickup and shelter OTP confirmation, notifications, the donor timeline and the admin map work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
 
 ## Problem
 
@@ -98,7 +98,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 91 tests covering:
+The suite has 105 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -109,6 +109,10 @@ The suite has 91 tests covering:
 - Hinglish need parser: categories, numbers, urgency phrases, unparsed text
 - Allocation engine: the docs/allocation.md worked example (A=43, B=6, C=51), caps, pending bundles, weather thresholds, 500 random invariant cases
 - Weather: off mode, 3-day minimum, 1-hour cache, API failure never blocks
+- Bundles: role-based visibility, 6 volunteers claiming one bundle at once (exactly one wins), assign/unassign, cancel (stock released, attribution removed)
+- QR pickup: tampered, wrong secret, expired, wrong purpose, guessed nonce, wrong volunteer, reuse after pickup, 4 simultaneous scans; every attempt logged
+- OTP delivery: stable code, 5 wrong tries lock it, expiry, wrong volunteer; success distributes stock, fulfils the need, updates shelter stock, donor timeline and notifications in one go
+- Notifications: own only, unread count, mark one / all read
 - Allocation runs: edit limits, approve (stock reserved, bundles, FIFO donor attribution), stale detection, 5 concurrent approvals (exactly one wins), two drafts racing for the same stock
 
 ## Demo (current phase)
@@ -123,6 +127,9 @@ The suite has 91 tests covering:
 8. Shelter: **Shelter profile** (pick location on the map) → **Needs** → type "humein 40 kambal chahiye urgent, 15 sweater bhi" → Read my message → Save.
 9. Admin: **Shelters** → Verify a new shelter. **Needs** lists active needs across shelters.
 10. Admin: **Allocation** → Blankets → see the live ranking with reasons → **Generate draft** → edit a quantity → Save → **Approve & reserve**. Inventory now shows the stock as reserved and three bundles with codes are created.
+11. Volunteer (`volunteer1`): **Open tasks** → Claim. Admin: **Bundles** → QR → Copy text (or show the QR). Volunteer: **Scan pickup** → camera or paste → Verify.
+12. Shelter: **Incoming bundles** → "Volunteer is here: show delivery code". Volunteer: **Confirm delivery** → enter the 6 digits.
+13. Donor: the bell shows "Your donation was delivered"; the donation timeline shows every step and where the items went. Admin: **Map** shows need and what is on the way.
 
 The full 3-minute demo script (donate → allocate → double-claim → QR pickup → OTP delivery → donor timeline) is added in Phase 5.
 
@@ -133,12 +140,13 @@ The full 3-minute demo script (donate → allocate → double-claim → QR picku
 | 1 | Foundation: repo, models, auth, RBAC, UI shell, docs | ✅ |
 | 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | ✅ |
 | 3 | Allocation engine, weather boost, transactional approval, double-approval tests | ✅ |
-| 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | 🔜 |
+| 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | ✅ |
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | 🔜 |
 
 ## Known limitations
 
-- Phone cameras can only scan QR codes over HTTPS or on localhost. The scan page will include a manual "paste code" fallback.
+- Phone cameras can only scan QR codes over HTTPS or on localhost. On a plain-HTTP LAN address, use the "paste code" box on the scan page (admin copies the code text from the QR dialog).
+- Notifications are in-app only (bell, polled every 15 s). No SMS/email (no paid services).
 - Single collection centre.
 
 ## Future scope (not in the MVP)

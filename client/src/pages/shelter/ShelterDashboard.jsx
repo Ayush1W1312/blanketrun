@@ -1,10 +1,11 @@
-// Owner: M2. Incoming bundles are added in Phase 4.
+// Owner: M2. Needs, stock and bundles on the way (bundles API).
 import { Link } from 'react-router-dom';
-import { ClipboardList, Home, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
+import { ClipboardList, Home, ShieldAlert, ShieldCheck, Truck, Users } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import { Badge, Button, Card, EmptyState, PageSpinner, StatCard, Table } from '../../components/ui';
 import { needsApi } from '../../api/needs';
+import { bundlesApi } from '../../api/bundles';
 import useAsync from '../../lib/useAsync';
 import { CATEGORIES, CATEGORY_LABEL, fmtDate } from '../../lib/constants';
 import useMyShelter from './useMyShelter';
@@ -12,6 +13,7 @@ import useMyShelter from './useMyShelter';
 export default function ShelterDashboard() {
   const { data: shelter, loading, error, reload } = useMyShelter();
   const needs = useAsync(() => (shelter ? needsApi.list({ status: 'ACTIVE', limit: 50 }) : Promise.resolve(null)), [shelter?._id]);
+  const incoming = useAsync(() => (shelter ? bundlesApi.list({ status: 'RESERVED,ASSIGNED,PICKED_UP', limit: 50 }) : Promise.resolve(null)), [shelter?._id]);
 
   if (loading && shelter === undefined) return <PageSpinner label="Loading your shelter" />;
   if (error) return <Card><ErrorState error={error} onRetry={reload} /></Card>;
@@ -30,6 +32,8 @@ export default function ShelterDashboard() {
   }
 
   const active = needs.data?.data || [];
+  const onTheWay = incoming.data?.data || [];
+  const arriving = onTheWay.filter((b) => b.status === 'PICKED_UP').length;
   const outstanding = active.reduce((s, n) => s + Math.max(0, n.quantityNeeded - n.fulfilledQty), 0);
   const columns = [
     { key: 'category', header: 'Item', render: (n) => CATEGORY_LABEL[n.category] },
@@ -46,8 +50,14 @@ export default function ShelterDashboard() {
         {shelter.verified ? <ShieldCheck className="h-5 w-5" aria-hidden /> : <ShieldAlert className="h-5 w-5" aria-hidden />}
         {shelter.verified ? 'Verified shelter: your needs are part of allocation.' : 'Pending admin verification. You can post needs now; they count once you are verified.'}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      {arriving > 0 && (
+        <Link to="/shelter/bundles" className="flex items-center gap-3 rounded-lg bg-ember-50 px-4 py-3 text-sm font-medium text-ember-700 hover:bg-ember-100">
+          <Truck className="h-5 w-5" aria-hidden /> {arriving} bundle{arriving === 1 ? ' is' : 's are'} on the way. Open it when the volunteer arrives to show the delivery code.
+        </Link>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="People served" value={shelter.peopleServed} icon={Users} />
+        <Link to="/shelter/bundles"><StatCard label="Items on the way" value={onTheWay.reduce((s, b) => s + b.quantity, 0)} icon={Truck} tone="green" loading={incoming.loading} /></Link>
         <StatCard label="Items still needed" value={outstanding} icon={ClipboardList} tone="ember" loading={needs.loading} />
         <StatCard label="Last delivery" value={shelter.lastDeliveryAt ? fmtDate(shelter.lastDeliveryAt) : 'None yet'} icon={Home} tone="ice" />
       </div>

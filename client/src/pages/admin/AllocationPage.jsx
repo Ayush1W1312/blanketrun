@@ -75,7 +75,7 @@ function PreviewCard({ category, preview, onGenerate, generating }) {
             rows={lines}
             rowKey="needRequestId"
             loading={preview.loading}
-            empty={<EmptyState icon={Scale} title="Nothing to rank" description={`No verified shelter has an unmet ${CATEGORY_LABEL[category].toLowerCase()} need right now.`} />}
+            empty={<EmptyState icon={Scale} title="Nothing to rank" message={`No verified shelter has an unmet ${CATEGORY_LABEL[category].toLowerCase()} need right now.`} />}
           />
         </>
       )}
@@ -402,7 +402,7 @@ export default function AllocationPage() {
               rows={history.data?.data || []}
               loading={history.loading}
               onRowClick={(r) => setOpenRun(r._id)}
-              empty={<EmptyState icon={History} title="No runs yet" description="Generate a draft to start." />}
+              empty={<EmptyState icon={History} title="No runs yet" message="Generate a draft to start." />}
             />
             <Pager meta={history.data?.meta} onPage={setPage} />
           </>

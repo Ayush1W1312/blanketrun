@@ -31,7 +31,7 @@ describe('Common API conventions', () => {
   });
 
   test('modules not built yet answer 501 NOT_IMPLEMENTED honestly (no fake success)', async () => {
-    for (const url of ['/api/bundles', '/api/notifications', '/api/analytics/overview', '/api/public/impact']) {
+    for (const url of ['/api/analytics/overview', '/api/public/impact']) {
       const res = await request(app).get(url);
       expect(res.status).toBe(501);
       expect(res.body.success).toBe(false);

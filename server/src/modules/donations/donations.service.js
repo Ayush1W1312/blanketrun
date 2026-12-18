@@ -149,4 +149,11 @@ async function listVerifiedForAttribution(category, { session } = {}) {
   }));
 }
 
-module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution };
+/** Distinct donor ids of the given donations. */
+async function getDonorIds(donationIds) {
+  if (!donationIds.length) return [];
+  const ids = await Donation.distinct('donorId', { _id: { $in: donationIds } });
+  return ids.map(String);
+}
+
+module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution, getDonorIds };
