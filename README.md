@@ -4,7 +4,7 @@
 
 A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
 
-> **Build status: Phase 1 of 5 (foundation) complete.** Auth, roles, all data models, the shared API layer, the UI shell and design system work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
+> **Build status: Phase 2 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, and shelter needs (including the Hinglish message parser) work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
 
 ## Problem
 
@@ -98,12 +98,15 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-Phase 1 has 41 tests covering:
+The suite has 70 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
 - Model invariants: non-negative inventory, append-only ledger, one active need per shelter and category, secrets never serialized
 - Transaction rollback, and two concurrent transactions on the same stock (exactly one commits, the other gets 409)
+- Donation verify: partial acceptance, stock + ledger in one transaction, double verify → 409, events after commit
+- Inventory adjust, shelter create/verify and visibility rules, need create/update/cancel and one-active-need rule
+- Hinglish need parser: categories, numbers, urgency phrases, unparsed text
 
 ## Demo (current phase)
 
@@ -112,6 +115,10 @@ Phase 1 has 41 tests covering:
 3. Volunteer: toggle availability (saved to the database).
 4. Admin: **Users** lists every account with role filter and pagination.
 5. Everyone: **My profile** updates name and phone.
+6. Donor: **Donate** → submit items → **My donations** → open the timeline.
+7. Admin: **Donations** → Verify (accept fewer if some are unusable) → **Inventory** shows the new stock and ledger rows.
+8. Shelter: **Shelter profile** (pick location on the map) → **Needs** → type "humein 40 kambal chahiye urgent, 15 sweater bhi" → Read my message → Save.
+9. Admin: **Shelters** → Verify a new shelter. **Needs** lists active needs across shelters.
 
 The full 3-minute demo script (donate → allocate → double-claim → QR pickup → OTP delivery → donor timeline) is added in Phase 5.
 
@@ -120,7 +127,7 @@ The full 3-minute demo script (donate → allocate → double-claim → QR picku
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation: repo, models, auth, RBAC, UI shell, docs | ✅ |
-| 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | 🔜 |
+| 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | ✅ |
 | 3 | Allocation engine, weather boost, transactional approval, double-claim tests | 🔜 |
 | 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | 🔜 |
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | 🔜 |

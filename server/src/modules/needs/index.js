@@ -1,15 +1,14 @@
 'use strict';
-// Public interface of the needs module (owner: M1, Phase 2).
-require('./needRequest.model');
-const notImplementedRouter = require('../../shared/middleware/notImplemented');
-const todo = require('../../shared/utils/notImplementedFn');
+// Public interface of the needs module (owner: M1).
+const router = require('./needs.routes');
+const service = require('./needs.service');
 
 module.exports = {
-  router: notImplementedRouter('needs', 'Phase 2'),
-  /** (category) => active needs (OPEN / PARTIALLY_FULFILLED) of verified shelters, lean */
-  listActiveNeeds: todo('needs.listActiveNeeds', 'M1'),
+  router,
+  /** (category, { session }?) => active needs of verified shelters with shelter data (lean) */
+  listActiveNeeds: service.listActiveNeeds,
   /** (needRequestId, quantity, { session, actorId }) => fulfilledQty += quantity, status updated */
-  applyNeedFulfillment: todo('needs.applyNeedFulfillment', 'M1'),
-  /** (text) => { items: [{ category, quantityNeeded, urgency }], confidence, unparsed } */
-  parseNeedMessage: todo('needs.parseNeedMessage', 'M1'),
+  applyNeedFulfillment: service.applyNeedFulfillment,
+  /** (text) => { items: [{ category, quantityNeeded, urgency, confidence }], urgency, confidence, unparsed } */
+  parseNeedMessage: service.parseNeedMessage,
 };

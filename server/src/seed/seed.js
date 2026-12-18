@@ -4,9 +4,10 @@
  * Re-runnable: drops the database and recreates everything.
  * Every seeded record has isSeed: true and seed emails end in @seed.blanketrun.
  *
- * Phase 1 seeds users, shelters (worked example A/B/C + 1 unverified) and
- * empty inventory rows. Later phases add parts in seed/parts/*.js:
- *   Phase 2 (M1): donations, needs, inventory   Phase 4 (M4): past confirmed bundles
+ * Seeds users, shelters (worked example A/B/C + 1 unverified), inventory rows,
+ * then parts in seed/parts/*.js:
+ *   supply.js (M1): 100 verified blankets + jackets/caps, 1 pending donation, needs
+ *   Phase 4 (M4): past confirmed bundles
  */
 const mongoose = require('mongoose');
 const env = require('../config/env');
@@ -16,6 +17,7 @@ const { connectDB, disconnectDB } = require('../config/db');
 require('../app');
 const { hashPassword } = require('../modules/auth');
 const { CATEGORIES } = require('../shared/utils/constants');
+const seedSupply = require('./parts/supply');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -78,6 +80,7 @@ async function seed() {
   }
 
   await Inventory.create(CATEGORIES.map((category) => ({ category })));
+  await seedSupply({ admin, donors, shelters });
 
   /* eslint-disable no-console */
   console.log('\nSeed complete (SAMPLE DATA). All accounts use SEED_DEFAULT_PASSWORD from server/.env.');

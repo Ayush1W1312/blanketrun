@@ -2,7 +2,7 @@
 
 Base URL: `/api`. JSON only. Authenticated routes need `Authorization: Bearer <token>` (JWT, 1 day).
 
-**Status legend:** ✅ implemented (Phase 1) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
+**Status legend:** ✅ implemented (Phases 1–2) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
 
 ## Conventions
 
@@ -48,35 +48,35 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 ## Shelters (M1)
 | | Method | Path | Auth | Body / notes |
 |---|---|---|---|---|
-| 🔜 | POST | `/shelters` | SHELTER | `{ name, address, location: { lat, lng }, peopleServed, urgency? }`. One per user (409 `SHELTER_EXISTS`). Starts `verified: false`. Links `user.shelterId` |
-| 🔜 | GET | `/shelters` | ADMIN: all · others: verified only, limited fields (`_id, name, location, urgency`) | `?verified=&page=&limit=` |
-| 🔜 | GET | `/shelters/:id` | ADMIN, owner | full shelter |
-| 🔜 | PATCH | `/shelters/:id` | owner, ADMIN | `{ name?, address?, location?, peopleServed?, urgency? }` |
-| 🔜 | POST | `/shelters/:id/verify` | ADMIN | sets `verified, verifiedBy, verifiedAt` |
+| ✅ | POST | `/shelters` | SHELTER | `{ name, address, location: { lat, lng }, peopleServed, urgency? }`. One per user (409 `SHELTER_EXISTS`). Starts `verified: false`. Links `user.shelterId` |
+| ✅ | GET | `/shelters` | ADMIN: all · others: verified only, limited fields (`_id, name, location, urgency`) | `?verified=&page=&limit=` |
+| ✅ | GET | `/shelters/:id` | ADMIN, owner | full shelter |
+| ✅ | PATCH | `/shelters/:id` | owner, ADMIN | `{ name?, address?, location?, peopleServed?, urgency? }` |
+| ✅ | POST | `/shelters/:id/verify` | ADMIN | sets `verified, verifiedBy, verifiedAt` |
 
 ## Donations (M1)
 | | Method | Path | Auth | Body / notes |
 |---|---|---|---|---|
-| 🔜 | POST | `/donations` | DONOR | `{ items: [{ category, quantity ≥ 1, condition }], pickupAddress?, pickupLocation?: { lat, lng } }` → 201 donation (PENDING) |
-| 🔜 | GET | `/donations` | DONOR: own · ADMIN: all | `?status=&page=&limit=` |
-| 🔜 | GET | `/donations/:id/timeline` | owner DONOR, ADMIN | `{ donation, entries: [{ type, title, at, bundleCode?, shelterName?, quantity? }] }` (uses `bundles.getDonationTimeline`) |
-| 🔜 | POST | `/donations/:id/verify` | ADMIN | `{ acceptedItems: [{ category, quantity ≥ 0 }] }`. Each ≤ offered (400 `ACCEPTED_EXCEEDS_OFFERED`). Only PENDING (409 `DONATION_ALREADY_PROCESSED`). Transaction: inventory `available += qty`, ledger `DONATION_IN`. Emits `donation.verified`, `inventory.changed` |
-| 🔜 | POST | `/donations/:id/reject` | ADMIN | `{ reason }` |
+| ✅ | POST | `/donations` | DONOR | `{ items: [{ category, quantity ≥ 1, condition }], pickupAddress?, pickupLocation?: { lat, lng } }` → 201 donation (PENDING) |
+| ✅ | GET | `/donations` | DONOR: own · ADMIN: all | `?status=&page=&limit=` |
+| ✅ | GET | `/donations/:id/timeline` | owner DONOR, ADMIN | `{ donation, entries: [{ type, title, at, bundleCode?, shelterName?, quantity? }], distributionAvailable }` (uses `bundles.getDonationTimeline`; `distributionAvailable: false` until Phase 4) |
+| ✅ | POST | `/donations/:id/verify` | ADMIN | `{ acceptedItems: [{ category, quantity ≥ 0 }] }`. Each ≤ offered (400 `ACCEPTED_EXCEEDS_OFFERED`). Only PENDING (409 `DONATION_ALREADY_PROCESSED`). Transaction: inventory `available += qty`, ledger `DONATION_IN`. Emits `donation.verified`, `inventory.changed` |
+| ✅ | POST | `/donations/:id/reject` | ADMIN | `{ reason }` |
 
 ## Inventory (M1)
 | | Method | Path | Auth | Notes |
 |---|---|---|---|---|
-| 🔜 | GET | `/inventory` | ADMIN | `[{ category, available, reserved, distributed }]` |
-| 🔜 | GET | `/inventory/ledger` | ADMIN | `?category=&type=&page=&limit=`, newest first |
-| 🔜 | POST | `/inventory/adjust` | ADMIN | `{ category, delta (≠ 0), note (required) }`. Cannot go below 0 (409 `INSUFFICIENT_STOCK`). Ledger `ADJUST` |
+| ✅ | GET | `/inventory` | ADMIN | `[{ category, available, reserved, distributed }]` |
+| ✅ | GET | `/inventory/ledger` | ADMIN | `?category=&type=&page=&limit=`, newest first |
+| ✅ | POST | `/inventory/adjust` | ADMIN | `{ category, delta (≠ 0), note (required) }`. Cannot go below 0 (409 `INSUFFICIENT_STOCK`). Ledger `ADJUST` |
 
 ## Needs (M1)
 | | Method | Path | Auth | Notes |
 |---|---|---|---|---|
-| 🔜 | POST | `/needs` | SHELTER (shelter must exist) | `{ category, quantityNeeded ≥ 1, urgency, note?, source?: FORM\|MESSAGE, rawMessage? }`. 409 `NEED_EXISTS` if an active need for that category exists (edit it instead). Emits `need.updated` |
-| 🔜 | PATCH | `/needs/:id` | SHELTER owner | `{ quantityNeeded?, urgency?, note?, status?: CANCELLED }`. Records old→new in history. 409 `NEED_CLOSED` if fulfilled/cancelled. Emits `need.updated` |
-| 🔜 | GET | `/needs` | ADMIN: all · SHELTER: own | `?status=&category=&page=&limit=` |
-| 🔜 | POST | `/needs/parse` | SHELTER | `{ text }` → `{ items: [{ category, quantityNeeded, urgency }], confidence (0–1), unparsed }`. Not saved |
+| ✅ | POST | `/needs` | SHELTER (shelter must exist) | `{ category, quantityNeeded ≥ 1, urgency, note?, source?: FORM\|MESSAGE, rawMessage? }`. 409 `NEED_EXISTS` if an active need for that category exists (edit it instead). Emits `need.updated` |
+| ✅ | PATCH | `/needs/:id` | SHELTER owner | `{ quantityNeeded?, urgency?, note?, status?: CANCELLED }`. Lowering to ≤ fulfilled marks it FULFILLED. Records old→new in history. 409 `NEED_CLOSED` if fulfilled/cancelled. Emits `need.updated` |
+| ✅ | GET | `/needs` | ADMIN: all · SHELTER: own | `?status=&category=&page=&limit=` |
+| ✅ | POST | `/needs/parse` | SHELTER | `{ text }` → `{ items: [{ category, quantityNeeded, urgency }], confidence (0–1), unparsed }`. Not saved |
 
 ## Allocation (M3)
 | | Method | Path | Auth | Notes |

@@ -1,13 +1,70 @@
-// Owner: M2 (Phase 2). Replace this file with the real page; App.jsx already routes here.
-import PlannedPage from "../../components/PlannedPage";
+// Owner: M2. Incoming bundles are added in Phase 4.
+import { Link } from 'react-router-dom';
+import { ClipboardList, Home, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
+import { PageHeader } from '../../components/PlannedPage';
+import ErrorState from '../../components/ErrorState';
+import { Badge, Button, Card, EmptyState, PageSpinner, StatCard, Table } from '../../components/ui';
+import { needsApi } from '../../api/needs';
+import useAsync from '../../lib/useAsync';
+import { CATEGORIES, CATEGORY_LABEL, fmtDate } from '../../lib/constants';
+import useMyShelter from './useMyShelter';
 
 export default function ShelterDashboard() {
+  const { data: shelter, loading, error, reload } = useMyShelter();
+  const needs = useAsync(() => (shelter ? needsApi.list({ status: 'ACTIVE', limit: 50 }) : Promise.resolve(null)), [shelter?._id]);
+
+  if (loading && shelter === undefined) return <PageSpinner label="Loading your shelter" />;
+  if (error) return <Card><ErrorState error={error} onRetry={reload} /></Card>;
+
+  if (!shelter) {
+    return (
+      <Card>
+        <EmptyState
+          icon={Home}
+          title="Set up your shelter first"
+          message="Add your location and how many people you serve. Then you can request blankets and warm clothes."
+          action={<Link to="/shelter/profile"><Button>Set up shelter</Button></Link>}
+        />
+      </Card>
+    );
+  }
+
+  const active = needs.data?.data || [];
+  const outstanding = active.reduce((s, n) => s + Math.max(0, n.quantityNeeded - n.fulfilledQty), 0);
+  const columns = [
+    { key: 'category', header: 'Item', render: (n) => CATEGORY_LABEL[n.category] },
+    { key: 'qty', header: 'Needed', render: (n) => n.quantityNeeded },
+    { key: 'got', header: 'Received', render: (n) => n.fulfilledQty },
+    { key: 'urgency', header: 'Urgency', render: (n) => <Badge status={n.urgency} /> },
+    { key: 'updated', header: 'Updated', render: (n) => fmtDate(n.updatedAt) },
+  ];
+
   return (
-    <PlannedPage
-      title="Shelter dashboard"
-      description="Current stock, open needs and incoming bundles."
-      owner="M2"
-      phase="Phase 2"
-    />
+    <div className="space-y-6">
+      <PageHeader title={shelter.name} subtitle={shelter.address} action={<Link to="/shelter/needs"><Button icon={ClipboardList}>Update needs</Button></Link>} />
+      <div className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm ${shelter.verified ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+        {shelter.verified ? <ShieldCheck className="h-5 w-5" aria-hidden /> : <ShieldAlert className="h-5 w-5" aria-hidden />}
+        {shelter.verified ? 'Verified shelter: your needs are part of allocation.' : 'Pending admin verification. You can post needs now; they count once you are verified.'}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="People served" value={shelter.peopleServed} icon={Users} />
+        <StatCard label="Items still needed" value={outstanding} icon={ClipboardList} tone="ember" loading={needs.loading} />
+        <StatCard label="Last delivery" value={shelter.lastDeliveryAt ? fmtDate(shelter.lastDeliveryAt) : 'None yet'} icon={Home} tone="ice" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <Card title="Open needs" bodyClassName="p-0">
+          {needs.error ? <ErrorState error={needs.error} onRetry={needs.reload} /> : (
+            <Table columns={columns} rows={active} loading={needs.loading} empty={<EmptyState icon={ClipboardList} title="No open needs" message="Tell us what you need, even as a simple message." action={<Link to="/shelter/needs"><Button size="sm">Post a need</Button></Link>} />} />
+          )}
+        </Card>
+        <Card title="Current stock">
+          <ul className="space-y-2 text-sm">
+            {CATEGORIES.map((c) => (
+              <li key={c} className="flex justify-between"><span className="text-slate-600">{CATEGORY_LABEL[c]}</span><span className="font-medium text-navy-900">{shelter.currentStock?.[c] ?? 0}</span></li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
   );
 }

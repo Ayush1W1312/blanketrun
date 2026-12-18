@@ -24,31 +24,34 @@ To build a page, **replace the page file**. App.jsx already routes to it. To bui
 
 ## Integration functions (agreed signatures)
 
-All stubs exist in Phase 1 and throw `501 NOT_IMPLEMENTED` until implemented. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+inventory, needs, shelters and donations are implemented (Phase 2). allocation, bundles, notifications and analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
 
-### inventory (M1)
+### inventory (M1, implemented)
 | Function | Behaviour |
 |---|---|
 | `getStock(category)` | `{ category, available, reserved, distributed }` |
+| `listStock()` | stock rows for every category |
+| `receiveDonationStock(category, qty, { session, refType, refId, actorId, note })` | `available += qty`; ledger `DONATION_IN`. Used by donation verify |
 | `reserveStock(category, qty, { session, refType, refId, actorId, note })` | atomic `available −= qty, reserved += qty` with condition `available ≥ qty`; ledger `RESERVE`; else 409 `INSUFFICIENT_STOCK` |
 | `releaseStock(category, qty, opts)` | `reserved −= qty, available += qty` (condition `reserved ≥ qty`); ledger `RELEASE` |
 | `distributeStock(category, qty, opts)` | `reserved −= qty, distributed += qty` (condition `reserved ≥ qty`); ledger `DISTRIBUTE` |
+| `emitInventoryChanged({ category, type, quantity, refType, refId })` | emits `inventory.changed`. Call after commit |
 
-### needs (M1)
+### needs (M1, implemented)
 | Function | Behaviour |
 |---|---|
 | `listActiveNeeds(category)` | active needs of verified shelters, with shelter data (lean) |
 | `applyNeedFulfillment(needRequestId, qty, { session, actorId })` | `fulfilledQty += qty`; status becomes `PARTIALLY_FULFILLED` or `FULFILLED`; history entry |
 | `parseNeedMessage(text)` | `{ items: [{ category, quantityNeeded, urgency }], confidence, unparsed }`. Rule-based now, swappable for an LLM later |
 
-### shelters (M1)
+### shelters (M1, implemented)
 | Function | Behaviour |
 |---|---|
 | `getShelterById(id)` | shelter or 404 |
-| `listShelters({ verifiedOnly })` | lean shelters with location, peopleServed, lastDeliveryAt |
+| `listShelters({ verifiedOnly, ids })` | lean shelters with location, peopleServed, lastDeliveryAt |
 | `recordShelterDelivery(shelterId, category, qty, { session })` | `currentStock[category] += qty`, `lastDeliveryAt = now` |
 
-### donations (M1)
+### donations (M1, implemented)
 | Function | Behaviour |
 |---|---|
 | `listVerifiedForAttribution(category, { session })` | verified donations oldest `verifiedAt` first: `[{ donationId, donorId, acceptedQty }]` |
