@@ -56,7 +56,7 @@ npm run dev                 # http://localhost:5000/api/health
 
 # 3. Web app (new terminal)
 cd client
-cp .env.example .env        # VITE_API_URL=http://localhost:5000/api
+cp .env.example .env        # optional: dev calls /api through the Vite proxy
 npm install
 npm run dev                 # http://localhost:5173
 ```
