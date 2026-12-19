@@ -8,6 +8,7 @@ import Home from './pages/public/Home';
 import Login from './pages/public/Login';
 import Register from './pages/public/Register';
 import Transparency from './pages/public/Transparency';
+import Certificate from './pages/public/Certificate';
 import NotFound from './pages/public/NotFound';
 import Profile from './pages/shared/Profile';
 
@@ -31,6 +32,7 @@ import VolunteerDashboard from './pages/volunteer/VolunteerDashboard';
 import OpenTasks from './pages/volunteer/OpenTasks';
 import MyTasks from './pages/volunteer/MyTasks';
 import ScanPickup from './pages/volunteer/ScanPickup';
+import OfferPickups from './pages/volunteer/OfferPickups';
 import ConfirmDelivery from './pages/volunteer/ConfirmDelivery';
 import VolunteerHistory from './pages/volunteer/VolunteerHistory';
 
@@ -52,6 +54,8 @@ export default function App() {
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
         <Route path="transparency" element={<Transparency />} />
+        <Route path="certificates" element={<Certificate />} />
+        <Route path="certificates/:no" element={<Certificate />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
@@ -90,6 +94,7 @@ export default function App() {
           <Route path="tasks" element={<OpenTasks />} />
           <Route path="my-tasks" element={<MyTasks />} />
           <Route path="scan" element={<ScanPickup />} />
+          <Route path="pickups" element={<OfferPickups />} />
           <Route path="confirm" element={<ConfirmDelivery />} />
           <Route path="history" element={<VolunteerHistory />} />
         </Route>

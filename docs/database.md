@@ -103,6 +103,11 @@ Latest shared position only, one row per `{ volunteerId, bundleId }` (unique ind
 ## offers (module: offers)
 `donorId`, `shelterId`, `needRequestId`, `category`, `quantity`, `condition`, `description`, `photos` (ids), `dropOff`, `pickupArea` (shown before acceptance), `pickupAddress` + `pickupLocation` (Point; shared after acceptance with consent), `shareAddressConsent`, `preferredSlots`, `distanceKm`, `flags { belowMinimum, outsideRadius }`, `status`, `reservedQty`, `decisionReason`, `cancelReason`, `cancelledBy`, `acceptedAt`, `windowEndsAt`, `statusHistory` (with role). **Partial unique index** `{ donorId, needRequestId }` while the offer is open: one open offer per donor per requirement. Also `{ shelterId, status, createdAt }`.
 
+G2 fields: `extensionUsed`, `pickupSlot { from, to }`, `collector { kind: VOLUNTEER|STAFF, userId, name, phone }`, `codeIssuedAt` (code is derived, not stored), `codeAttempts`, `codeLocked`, `collectedAt`, `receivedQty`, `receivedNote`, `completedAt`, `certificateNo` (unique when set), `resumeStatus`, `actionRequiredAt`, `decisionDueAt`. Indexes `{ collector.userId, status }`, `{ status, windowEndsAt }` (the sweep).
+
+## offermessages (module: offers)
+`offerId`, `senderId`, `role`, `text` (≤ 1000), `createdAt`. Index `{ offerId, createdAt }`.
+
 ## offerphotos (module: offers)
 `offerId`, `mime`, `size`, `data` (Buffer, hidden by default). Max 3 per offer, ≤ 800 KB each, type checked from the bytes.
 

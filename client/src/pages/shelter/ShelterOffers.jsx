@@ -1,13 +1,15 @@
 // Shelter/NGO: review direct offers from donors. Accepting reserves the quantity against the requirement.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Inbox, X, XCircle } from 'lucide-react';
+import { CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, UserPlus, X, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
 import OfferCard from '../../components/offers/OfferCard';
 import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
+import OfferMessages from '../../components/offers/OfferMessages';
+import { CodeModal, CollectorModal, ConfirmModal, ScheduleModal } from '../../components/offers/HandoverModals';
 import { Button, Card, EmptyState, Input, Modal, PageSpinner, useToast } from '../../components/ui';
 import { offersApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
@@ -16,7 +18,7 @@ import useMyShelter from './useMyShelter';
 
 const TABS = [
   { key: 'pending', label: 'New offers', status: 'PENDING' },
-  { key: 'accepted', label: 'Accepted', status: 'ACCEPTED,PICKUP_SCHEDULED,COLLECTOR_ASSIGNED,COLLECTED,ACTION_REQUIRED' },
+  { key: 'accepted', label: 'In progress', status: 'ACCEPTED,PICKUP_SCHEDULED,COLLECTOR_ASSIGNED,COLLECTED,ACTION_REQUIRED' },
   { key: 'done', label: 'Completed', status: 'COMPLETED' },
   { key: 'closed', label: 'Declined / cancelled', status: 'REJECTED,CANCELLED,EXPIRED' },
 ];
@@ -59,6 +61,7 @@ export default function ShelterOffers() {
   const [accepting, setAccepting] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [cancelling, setCancelling] = useState(null);
+  const [dialog, setDialog] = useState(null); // { kind, offer }
   const status = TABS.find((t) => t.key === tab).status;
   const { data, error, loading, reload } = useAsync(() => offersApi.list({ page, limit: 10, status }), [tab, page]);
 
@@ -75,8 +78,17 @@ export default function ShelterOffers() {
         </>
       );
     }
-    if (OFFER_CANCELLABLE_STATUS.includes(o.status)) return <Button size="sm" variant="outline" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>;
-    return null;
+    const b = [];
+    const open = (kind) => () => setDialog({ kind, offer: o });
+    if (!['REJECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) b.push(<Button key="chat" size="sm" variant="ghost" icon={MessageSquare} onClick={open('chat')}>Messages</Button>);
+    if (OFFER_CANCELLABLE_STATUS.includes(o.status)) b.push(<Button key="cancel" size="sm" variant="ghost" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>);
+    const inWindow = ['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status);
+    if (inWindow && !o.extensionUsed) b.push(<Button key="ext" size="sm" variant="ghost" icon={CalendarPlus} onClick={async () => { try { await offersApi.extend(o._id); toast.success('Window extended by 2 days'); reload(); } catch (err) { toast.error(err); } }}>Extend 2 days</Button>);
+    if (inWindow) b.push(<Button key="slot" size="sm" variant="outline" icon={CalendarClock} onClick={open('schedule')}>{o.pickupSlot ? 'Change slot' : o.dropOff ? 'Set drop-off time' : 'Schedule pickup'}</Button>);
+    if (inWindow && !o.dropOff) b.push(<Button key="col" size="sm" variant={o.status === 'COLLECTOR_ASSIGNED' ? 'outline' : 'primary'} icon={UserPlus} onClick={open('collector')}>{o.collector ? 'Change collector' : 'Assign collector'}</Button>);
+    if (o.status === 'COLLECTOR_ASSIGNED' && o.collector?.kind === 'STAFF') b.push(<Button key="code" size="sm" icon={KeyRound} onClick={open('code')}>Enter donor's code</Button>);
+    if (o.status === 'COLLECTED' || (o.dropOff && ['ACCEPTED', 'PICKUP_SCHEDULED'].includes(o.status))) b.push(<Button key="conf" size="sm" icon={ClipboardCheck} onClick={open('confirm')}>Confirm received</Button>);
+    return b.length ? b : null;
   };
 
   return (
@@ -96,6 +108,11 @@ export default function ShelterOffers() {
           <Pager meta={data?.meta} onPage={setPage} />
         </>
       )}
+      {dialog?.kind === 'chat' && <OfferMessages offer={dialog.offer} title={`Messages with ${dialog.offer.donor?.name || 'the donor'}`} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'schedule' && <ScheduleModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === 'collector' && <CollectorModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === 'code' && <CodeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === 'confirm' && <ConfirmModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {accepting && <AcceptModal offer={accepting} onClose={() => setAccepting(null)} onDone={reload} />}
       {rejecting && (
         <ReasonModal

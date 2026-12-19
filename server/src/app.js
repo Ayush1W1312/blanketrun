@@ -53,6 +53,7 @@ app.use('/api/allocations', allocationModule.router);
 app.use('/api/bundles', bundlesModule.router);
 app.use('/api/notifications', notificationsModule.router);
 app.use('/api/analytics', analyticsModule.router);
+app.use('/api/public/certificates', offersModule.certificateRouter);
 app.use('/api/public', analyticsModule.publicRouter);
 app.use('/api/tracking', trackingModule.router);
 app.use('/api/offers', offersModule.router);

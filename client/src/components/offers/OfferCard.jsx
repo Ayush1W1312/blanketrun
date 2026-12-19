@@ -1,5 +1,6 @@
 // One direct offer, as the donor or the NGO sees it. Actions are passed in by the page.
-import { AlertTriangle, CalendarClock, ChevronDown, Lock, MapPin, Package } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, Award, CalendarClock, ChevronDown, Clock, KeyRound, Lock, MapPin, Package, UserCheck } from 'lucide-react';
 import { Badge } from '../ui';
 import OfferPhotos from './OfferPhotos';
 import { CATEGORY_LABEL, CONDITION_LABEL, OFFER_STATUS_LABEL, fmtDate, fmtDateTime } from '../../lib/constants';
@@ -29,10 +30,45 @@ export default function OfferCard({ offer, viewer, actions }) {
         ) : (
           <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden />Pickup: {offer.pickupArea}{offer.distanceKm != null && ` · ${offer.distanceKm} km from the NGO`}</span>
         )}
-        {offer.reservedQty > 0 && <span>Reserved against the requirement: <strong>{offer.reservedQty}</strong></span>}
-        {offer.windowEndsAt && offer.status !== 'CANCELLED' && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden />Collect by {fmtDateTime(offer.windowEndsAt)}</span>}
+        {offer.reservedQty > 0 && viewer !== 'VOLUNTEER' && <span>Reserved against the requirement: <strong>{offer.reservedQty}</strong></span>}
+        {offer.windowEndsAt && ['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(offer.status) && (
+          <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden />Hand over by {fmtDateTime(offer.windowEndsAt)}{offer.extensionUsed ? ' (extended)' : ''}</span>
+        )}
+        {offer.pickupSlot && !['COMPLETED', 'CANCELLED', 'EXPIRED'].includes(offer.status) && (
+          <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />{offer.dropOff ? 'Drop-off' : 'Pickup'}: {fmtDateTime(offer.pickupSlot.from)} – {fmtDateTime(offer.pickupSlot.to)}</span>
+        )}
+        {offer.collector && ['COLLECTOR_ASSIGNED', 'COLLECTED'].includes(offer.status) && (
+          <span className="inline-flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" aria-hidden />Collector: {offer.collector.name}{offer.collector.kind === 'STAFF' ? ' (NGO staff)' : ' (volunteer)'}{viewer === 'DONOR' && offer.collector.phone ? ` · ${offer.collector.phone}` : ''}</span>
+        )}
       </div>
 
+      {offer.handoverCode && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-4 py-3">
+          <KeyRound className="h-5 w-5 text-emerald-700" aria-hidden />
+          <div>
+            <p className="text-xs text-emerald-800">Hand-over code. Tell it to the collector only when you give them the items.</p>
+            <p className="font-mono text-2xl font-bold tracking-[0.3em] text-emerald-900" aria-label={`Hand-over code ${offer.handoverCode.split('').join(' ')}`}>{offer.handoverCode}</p>
+          </div>
+        </div>
+      )}
+      {offer.status === 'COLLECTOR_ASSIGNED' && offer.codeLocked && (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">The code was entered wrongly 5 times and is locked. {viewer === 'DONOR' ? 'Get a new code below.' : 'Ask the donor to open the offer and get a new code.'}</p>
+      )}
+      {offer.status === 'ACTION_REQUIRED' && (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+          The collection window ended before hand-over. {viewer === 'DONOR' ? `Choose what to do by ${fmtDateTime(offer.decisionDueAt)}; otherwise the offer expires.` : 'The donor decides what happens next. Nothing moves to another NGO automatically.'}
+        </p>
+      )}
+      {offer.status === 'COMPLETED' && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          <span><strong>{offer.receivedQty}</strong> of {offer.quantity} received by the NGO{offer.receivedNote ? ` · ${offer.receivedNote}` : ''}</span>
+          {offer.certificateNo && <Link to={`/certificates/${offer.certificateNo}`} className="inline-flex items-center gap-1 font-medium text-emerald-900 hover:underline"><Award className="h-3.5 w-3.5" aria-hidden />Certificate {offer.certificateNo}</Link>}
+        </div>
+      )}
+
+      {viewer === 'VOLUNTEER' && offer.shelterId?.address && (
+        <p className="mt-2 text-xs text-slate-600">Take to: <strong>{shelter.name}</strong>, {shelter.address}</p>
+      )}
       {viewer === 'SHELTER' && (offer.flags?.belowMinimum || offer.flags?.outsideRadius) && (
         <div className="mt-2 flex flex-wrap gap-2">
           {offer.flags.belowMinimum && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"><AlertTriangle className="h-3 w-3" aria-hidden />Below your minimum</span>}

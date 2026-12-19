@@ -1,7 +1,7 @@
 // Sidebar links per role. Fixed in Phase 1; extended for direct offers to NGOs (GiveLoop G1).
 import {
   LayoutDashboard, HeartHandshake, ListChecks, Package, Warehouse, Building2, ClipboardList,
-  Scale, Boxes, Map, Users, Home, Truck, History, QrCode, KeyRound, UserCircle, ClipboardCheck, Search, HandHeart, Inbox,
+  Scale, Boxes, Map, Users, Home, Truck, History, QrCode, KeyRound, UserCircle, ClipboardCheck, Search, HandHeart, Inbox, PackageOpen,
 } from 'lucide-react';
 
 export const NAV = {
@@ -24,6 +24,7 @@ export const NAV = {
     { to: '/volunteer', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/volunteer/tasks', label: 'Open tasks', icon: ClipboardCheck },
     { to: '/volunteer/my-tasks', label: 'My tasks', icon: Truck },
+    { to: '/volunteer/pickups', label: 'NGO pickups', icon: PackageOpen },
     { to: '/volunteer/scan', label: 'Scan pickup', icon: QrCode },
     { to: '/volunteer/confirm', label: 'Confirm delivery', icon: KeyRound },
     { to: '/volunteer/history', label: 'History', icon: History },

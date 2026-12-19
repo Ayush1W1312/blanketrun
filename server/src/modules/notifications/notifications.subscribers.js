@@ -150,6 +150,82 @@ function registerSubscribers() {
       link: toDonor ? '/donor/offers' : '/shelter/offers',
     });
   });
+  const when = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  eventBus.on(EVENTS.OFFER_SCHEDULED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_SCHEDULED,
+      title: p.dropOff ? 'Drop-off time set' : 'Pickup time set',
+      message: `${p.shelterName} set ${p.dropOff ? 'the drop-off' : 'the pickup'} for ${when(p.from)} – ${when(p.to)} (${LABEL[p.category]}).`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_COLLECTOR_ASSIGNED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_COLLECTOR_ASSIGNED,
+      title: 'Collector assigned',
+      message: `${p.collectorName} will collect your ${LABEL[p.category]} for ${p.shelterName}. Open the offer to see your hand-over code.`,
+      link: '/donor/offers',
+    });
+    if (p.volunteerId) {
+      await notify([p.volunteerId], {
+        type: EVENTS.OFFER_COLLECTOR_ASSIGNED,
+        title: 'New pickup for an NGO',
+        message: `${p.shelterName} asked you to collect ${LABEL[p.category]} from a donor.`,
+        link: '/volunteer/pickups',
+      });
+    }
+  });
+  eventBus.on(EVENTS.OFFER_COLLECTED, async (p) => {
+    await notify([p.donorId, p.ngoUserId], {
+      type: EVENTS.OFFER_COLLECTED,
+      title: 'Items collected',
+      message: `The ${LABEL[p.category]} were collected from the donor for ${p.shelterName}.`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_COMPLETED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_COMPLETED,
+      title: 'Donation received',
+      message: `${p.shelterName} confirmed receiving ${p.receivedQty} of your ${p.quantity} ${LABEL[p.category]}.${p.certificateNo ? ' Your certificate is ready.' : ''}`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_EXTENDED, async (p) => {
+    await notify([p.by === 'DONOR' ? p.ngoUserId : p.donorId], {
+      type: EVENTS.OFFER_EXTENDED,
+      title: 'Collection window extended',
+      message: `The collection window now ends ${when(p.windowEndsAt)}.`,
+      link: p.by === 'DONOR' ? '/shelter/offers' : '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_ACTION_REQUIRED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_ACTION_REQUIRED,
+      title: 'Your offer needs a decision',
+      message: `The collection window for your ${LABEL[p.category]} to ${p.shelterName} ended. Choose what to do by ${when(p.decisionDueAt)}.`,
+      link: '/donor/offers',
+    });
+    await notify([p.ngoUserId], {
+      type: EVENTS.OFFER_ACTION_REQUIRED,
+      title: 'Collection window ended',
+      message: `The ${LABEL[p.category]} offer was not handed over in time. The donor will decide what to do.`,
+      link: '/shelter/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_EXPIRED, async (p) => {
+    await notify([p.donorId, p.ngoUserId], {
+      type: EVENTS.OFFER_EXPIRED,
+      title: 'Offer expired',
+      message: `The ${LABEL[p.category]} offer to ${p.shelterName} expired without a decision. The reservation was released.`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_MESSAGE, async (p) => {
+    for (const r of p.recipients) {
+      await notify([r.userId], { type: EVENTS.OFFER_MESSAGE, title: 'New message', message: `${p.fromLabel} sent a message about a donation offer.`, link: r.link });
+    }
+  });
 }
 
 module.exports = { registerSubscribers };

@@ -91,6 +91,8 @@ Live volunteer location. Uses only `bundles.listActiveDeliveries` and `donations
 ### offers (implemented, GiveLoop G1)
 Direct donor → NGO offers and NGO discovery. Uses `shelters`, `needs` and `bundles.getPendingQtyByShelter` through their `index.js`. Photos live in their own collection (`OfferPhoto`) so offer lists stay small. Exports `{ router, discoverRouter, completedTotals }`. Allocation reads `reservedQty` through `needs.listActiveNeeds`, so accepted offers reduce what allocation sends; offers emit `need.updated` (via needs) to mark drafts stale.
 
+`fulfilment.service.js` (G2) adds schedule, one extension, collector, hand-over code (`handover.js`), collect, confirm (uses `needs.applyNeedFulfillment` and `shelters.recordShelterDelivery`), the donor's decision, messages (`OfferMessage`), the public certificate, and `sweep(now)`, exported as `sweepOfferWindows` and run by `server.js` every `OFFER_SWEEP_SECONDS`. Uses `users.getVolunteerIds` / `getUserById` for collector choice.
+
 ### analytics (M2, implemented)
 Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `publicImpact` are built only from the functions above. Exports `{ router, publicRouter }`; `publicRouter` serves `/api/public/impact`.
 
@@ -108,6 +110,13 @@ Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `p
 | `offer.created` | the NGO (shelter user) |
 | `offer.accepted` / `offer.rejected` | the donor |
 | `offer.cancelled` | the other party |
+| `offer.scheduled`, `offer.collectorAssigned` | the donor (and the chosen volunteer) |
+| `offer.collected` | donor and NGO |
+| `offer.completed` | the donor (certificate ready) |
+| `offer.extended` | the other party |
+| `offer.actionRequired` | donor (decide) and NGO |
+| `offer.expired` | donor and NGO |
+| `offer.message` | the other parties in the chat |
 
 ## Events (`shared/events/eventBus.js`)
 

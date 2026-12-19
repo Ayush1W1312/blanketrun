@@ -18,6 +18,8 @@ const schema = z.object({
   // IANA time zone used to group analytics by day.
   // A shared location older than this is shown as "last seen", never as live.
   TRACKING_STALE_SECONDS: z.coerce.number().int().min(20).max(3600).default(90),
+  // How often the API checks direct-offer collection windows (0 = never; tests call the sweep directly).
+  OFFER_SWEEP_SECONDS: z.coerce.number().int().min(0).max(86400).default(300),
   ANALYTICS_TZ: z.string().min(1).default('Asia/Kolkata'),
   SEED_DEFAULT_PASSWORD: z.string().optional(),
   COLLECTION_CENTRE_NAME: z.string().default('BlanketRun Collection Centre'),

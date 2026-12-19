@@ -137,7 +137,23 @@ A donor gives straight to one verified NGO/shelter against one of its requiremen
 | ✅ | POST | `/offers/:id/reject` | SHELTER owner | `{ reason }` (required), PENDING only |
 | ✅ | POST | `/offers/:id/cancel` | DONOR, SHELTER owner, ADMIN | `{ reason }`. Releases the reservation. An NGO rejects (not cancels) a pending offer. After hand-over (COLLECTED/COMPLETED) a correction is needed instead |
 
-Privacy: the NGO sees the donor's first name only, never phone or email, and only the pickup **area** until it accepts; the exact address and pin are shared after acceptance and only with the donor's consent. Statuses `PICKUP_SCHEDULED, COLLECTOR_ASSIGNED, COLLECTED, COMPLETED, ACTION_REQUIRED, EXPIRED` exist in the model for G2 (scheduling, collector, OTP, quantity confirmation); no endpoint sets them yet.
+Privacy: the NGO sees the donor's first name only, never phone or email, and only the pickup **area** until it accepts; the exact address and pin are shared after acceptance and only with the donor's consent. The assigned volunteer sees the address only while status is `COLLECTOR_ASSIGNED`.
+
+### Hand-over (G2)
+`ACCEPTED → PICKUP_SCHEDULED → COLLECTOR_ASSIGNED → COLLECTED → COMPLETED`. Drop-off offers skip the collector (NGO confirms from `ACCEPTED`/`PICKUP_SCHEDULED`). Window: 3 days from acceptance, extendable **once** by 2 days (from the later of now and the old end). A timer (`OFFER_SWEEP_SECONDS`, default 300) moves offers whose window ended to `ACTION_REQUIRED`; the donor then has 3 days to decide, otherwise `EXPIRED`. The reservation is held while the donor decides and released on cancel/expiry/completion. **Nothing is ever moved to another NGO automatically.**
+
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| ✅ | POST | `/offers/:id/schedule` | SHELTER owner | `{ from, to }` ≤ 12 h, not in the past, must start before the window ends. `ACCEPTED → PICKUP_SCHEDULED` (later calls just move the slot) |
+| ✅ | POST | `/offers/:id/extend` | DONOR, SHELTER owner | `{}`. Once per offer (409 `EXTENSION_USED`) |
+| ✅ | GET | `/offers/collectors` | SHELTER | available volunteers `[{ id, name }]` |
+| ✅ | POST | `/offers/:id/collector` | SHELTER owner | `{ kind: "VOLUNTEER", volunteerId }` or `{ kind: "STAFF", name, phone? }`. Not for drop-off. Issues a new hand-over code (HMAC of offer id + issue time, never stored) → `COLLECTOR_ASSIGNED` |
+| ✅ | POST | `/offers/:id/code` | DONOR | `{}`: new code (after a lock) |
+| ✅ | POST | `/offers/:id/collect` | assigned VOLUNTEER, or SHELTER owner (staff collector) | `{ code }` (the donor's 6 digits; only the donor's view has `handoverCode`). Wrong → 400 `OTP_INVALID` with `attemptsLeft`; 5 wrong → 423 `OTP_LOCKED`. → `COLLECTED` |
+| ✅ | POST | `/offers/:id/confirm` | SHELTER owner | `{ receivedQty (0…offered), note? }` (note required if fewer). One transaction: releases the reservation, `fulfilledQty += receivedQty`, shelter stock and last delivery, certificate number if > 0 → `COMPLETED` |
+| ✅ | POST | `/offers/:id/decision` | DONOR | `{ action: EXTEND \| CANCEL \| GIVE_ELSEWHERE, reason? }`, only in `ACTION_REQUIRED` |
+| ✅ | GET / POST | `/offers/:id/messages` | parties (admin read-only) | `{ text }` ≤ 1000. Read-only once rejected/cancelled/expired. NGO and collector see the donor's first name only |
+| ✅ | GET | `/public/certificates/:no` | public (rate-limited) | `{ certificateNo, issuedAt, donor (initials), ngo: { name, city, verified }, category, condition, quantity }`. No contact details or address |
 
 ## Notifications (M4)
 | | Method | Path | Auth |

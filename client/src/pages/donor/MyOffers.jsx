@@ -1,13 +1,14 @@
 // Donor: direct offers made to NGOs, with status and cancel.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { HandHeart, Search, XCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarPlus, HandHeart, KeyRound, MessageSquare, Search, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
 import OfferCard from '../../components/offers/OfferCard';
 import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
+import OfferMessages from '../../components/offers/OfferMessages';
 import { Button, Card, EmptyState, PageSpinner, useToast } from '../../components/ui';
 import { offersApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
@@ -25,6 +26,41 @@ export default function MyOffers() {
   const [tab, setTab] = useState('open');
   const [page, setPage] = useState(1);
   const [cancelling, setCancelling] = useState(null);
+  const [chat, setChat] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const navigate = useNavigate();
+
+  const act = async (key, fn, msg) => {
+    setBusy(key);
+    try {
+      await fn();
+      if (msg) toast.success(msg);
+      reload();
+      return true;
+    } catch (err) {
+      toast.error(err);
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const actionsFor = (o) => {
+    const b = [];
+    if (!['REJECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) b.push(<Button key="chat" size="sm" variant="ghost" icon={MessageSquare} onClick={() => setChat(o)}>Messages</Button>);
+    if (o.status === 'ACTION_REQUIRED') {
+      if (!o.extensionUsed) b.push(<Button key="ext" size="sm" icon={CalendarPlus} loading={busy === `ext${o._id}`} onClick={() => act(`ext${o._id}`, () => offersApi.decide(o._id, 'EXTEND'), 'Window extended by 2 days')}>Extend 2 days</Button>);
+      b.push(<Button key="else" size="sm" variant="outline" loading={busy === `else${o._id}`} onClick={async () => { if (await act(`else${o._id}`, () => offersApi.decide(o._id, 'GIVE_ELSEWHERE'), 'Offer closed. Pick another NGO.')) navigate('/donor/ngos'); }}>Give to another NGO</Button>);
+      b.push(<Button key="cancel" size="sm" variant="outline" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>);
+      return b;
+    }
+    if (o.status === 'COLLECTOR_ASSIGNED' && o.codeLocked) b.push(<Button key="code" size="sm" icon={KeyRound} loading={busy === `code${o._id}`} onClick={() => act(`code${o._id}`, () => offersApi.newCode(o._id), 'New code ready')}>Get a new code</Button>);
+    if (['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status) && !o.extensionUsed) {
+      b.push(<Button key="ext" size="sm" variant="outline" icon={CalendarPlus} loading={busy === `ext${o._id}`} onClick={() => act(`ext${o._id}`, () => offersApi.extend(o._id), 'Window extended by 2 days')}>Need 2 more days</Button>);
+    }
+    if (OFFER_CANCELLABLE_STATUS.includes(o.status)) b.push(<Button key="cancel" size="sm" variant="outline" icon={XCircle} onClick={() => setCancelling(o)}>Cancel offer</Button>);
+    return b.length ? b : null;
+  };
   const status = TABS.find((t) => t.key === tab).status;
   const { data, error, loading, reload } = useAsync(() => offersApi.list({ page, limit: 10, ...(status ? { status } : {}) }), [tab, page]);
 
@@ -47,13 +83,14 @@ export default function MyOffers() {
                 key={o._id}
                 offer={o}
                 viewer="DONOR"
-                actions={OFFER_CANCELLABLE_STATUS.includes(o.status) ? <Button size="sm" variant="outline" icon={XCircle} onClick={() => setCancelling(o)}>Cancel offer</Button> : null}
+                actions={actionsFor(o)}
               />
             ))}
           </ul>
           <Pager meta={data?.meta} onPage={setPage} />
         </>
       )}
+      {chat && <OfferMessages offer={chat} title={`Messages with ${chat.shelterId?.name || 'the NGO'}`} onClose={() => setChat(null)} />}
       {cancelling && (
         <ReasonModal
           title="Cancel this offer?"

@@ -2,6 +2,7 @@
 const { ok, created } = require('../../shared/utils/response');
 const service = require('./offers.service');
 const discovery = require('./discovery.service');
+const fulfilment = require('./fulfilment.service');
 
 module.exports = {
   create: async (req, res) => created(res, await service.create(req.body, req.user)),
@@ -17,6 +18,17 @@ module.exports = {
   accept: async (req, res) => ok(res, await service.accept(req.params.id, req.body, req.user)),
   reject: async (req, res) => ok(res, await service.reject(req.params.id, req.body, req.user)),
   cancel: async (req, res) => ok(res, await service.cancel(req.params.id, req.body, req.user)),
+  schedule: async (req, res) => ok(res, await fulfilment.schedule(req.params.id, req.body, req.user)),
+  extend: async (req, res) => ok(res, await fulfilment.extend(req.params.id, req.user)),
+  collectors: async (req, res) => ok(res, await fulfilment.collectorOptions()),
+  assignCollector: async (req, res) => ok(res, await fulfilment.assignCollector(req.params.id, req.body, req.user)),
+  reissueCode: async (req, res) => ok(res, await fulfilment.reissueCode(req.params.id, req.user)),
+  collect: async (req, res) => ok(res, await fulfilment.collect(req.params.id, req.body, req.user)),
+  confirm: async (req, res) => ok(res, await fulfilment.confirm(req.params.id, req.body, req.user)),
+  decide: async (req, res) => ok(res, await fulfilment.decide(req.params.id, req.body, req.user)),
+  messages: async (req, res) => ok(res, await fulfilment.messages(req.params.id, req.user)),
+  postMessage: async (req, res) => created(res, await fulfilment.postMessage(req.params.id, req.body, req.user)),
+  certificate: async (req, res) => ok(res, await fulfilment.certificate(req.params.no)),
   cities: async (req, res) => ok(res, await discovery.cities()),
   ngos: async (req, res) => {
     const { items, meta } = await discovery.ngos(req.query);

@@ -20,6 +20,14 @@ const EVENTS = Object.freeze({
   OFFER_ACCEPTED: 'offer.accepted', // { offerId, donorId, shelterId, shelterName, category, quantity, reservedQty }
   OFFER_REJECTED: 'offer.rejected', // { offerId, donorId, shelterName, category, reason }
   OFFER_CANCELLED: 'offer.cancelled', // { offerId, donorId, ngoUserId, shelterName, category, by, reason }
+  OFFER_SCHEDULED: 'offer.scheduled', // { offerId, donorId, shelterName, category, from, to, dropOff }
+  OFFER_COLLECTOR_ASSIGNED: 'offer.collectorAssigned', // { offerId, donorId, shelterName, category, collectorName, volunteerId }
+  OFFER_COLLECTED: 'offer.collected', // { offerId, donorId, ngoUserId, shelterName, category }
+  OFFER_COMPLETED: 'offer.completed', // { offerId, donorId, shelterName, category, receivedQty, quantity, certificateNo }
+  OFFER_EXTENDED: 'offer.extended', // { offerId, donorId, ngoUserId, by, windowEndsAt }
+  OFFER_ACTION_REQUIRED: 'offer.actionRequired', // { offerId, donorId, ngoUserId, shelterName, category, decisionDueAt }
+  OFFER_EXPIRED: 'offer.expired', // { offerId, donorId, ngoUserId, shelterName, category }
+  OFFER_MESSAGE: 'offer.message', // { offerId, fromUserId, recipients: [{ userId, link }], fromLabel }
 });
 
 const bus = new EventEmitter();

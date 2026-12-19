@@ -60,4 +60,26 @@ const discoverQuery = z
   .strict()
   .refine((q) => (q.lat === undefined) === (q.lng === undefined), 'Send both lat and lng');
 
-module.exports = { createBody, reasonBody, acceptBody, listQuery, photoParams, discoverQuery };
+// ---- G2: hand-over
+const slotBody = z
+  .object({ from: z.coerce.date(), to: z.coerce.date() })
+  .strict();
+const collectorBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('VOLUNTEER'), volunteerId: objectId }).strict(),
+  z.object({ kind: z.literal('STAFF'), name: z.string().trim().min(2).max(100), phone: z.string().trim().regex(/^\+?[0-9 -]{7,20}$/, 'Enter a valid phone number').optional() }).strict(),
+]);
+const codeBody = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }).strict();
+const confirmBody = z
+  .object({ receivedQty: z.number().int().min(0).max(10000), note: z.string().trim().min(3).max(300).optional() })
+  .strict();
+const decisionBody = z
+  .object({ action: z.enum(['EXTEND', 'CANCEL', 'GIVE_ELSEWHERE']), reason: z.string().trim().min(3).max(300).optional() })
+  .strict();
+const messageBody = z.object({ text: z.string().trim().min(1, 'Type a message').max(1000) }).strict();
+const certificateParams = z.object({ no: z.string().regex(/^BR-[0-9A-F]{10}$/, 'Not a certificate number') });
+const emptyBody = z.object({}).strict();
+
+module.exports = {
+  createBody, reasonBody, acceptBody, listQuery, photoParams, discoverQuery,
+  slotBody, collectorBody, codeBody, confirmBody, decisionBody, messageBody, certificateParams, emptyBody,
+};

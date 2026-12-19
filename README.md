@@ -80,6 +80,7 @@ Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).to
 | `SEED_DEFAULT_PASSWORD` | for seeding | | Password for all seeded accounts |
 | `COLLECTION_CENTRE_NAME` / `_LAT` / `_LNG` | | New Delhi | Map marker and pickup point |
 | `TRACKING_STALE_SECONDS` | | `90` | A shared location older than this shows as "last seen", not live |
+| `OFFER_SWEEP_SECONDS` | | `300` | How often missed direct-offer collection windows are checked (0 = off) |
 | `ANALYTICS_TZ` | | `Asia/Kolkata` | Time zone for analytics days |
 
 The API refuses to start if a required variable is missing or invalid.
@@ -101,7 +102,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 130 tests covering:
+The suite has 138 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -121,6 +122,7 @@ The suite has 130 tests covering:
 - Analytics: admin-only routes, overview/demand/trend numbers checked against the seed, public impact has no personal data
 - Live tracking: off by default, start/stop, strict updates (no posting for another volunteer), donor/shelter/volunteer/admin visibility, unrelated users see nothing, confirm/cancel/unassign end visibility, stale shown as stale, delivery works without sharing, SSE snapshots
 - Direct offers to NGOs: profile/availability/admin reject, radius and city discovery (verified only, matching ranks first), offer rules (availability, open requirement, condition, deadline, drop-off, consent, one open offer, photo bytes), privacy before/after acceptance, accept reserves and feeds allocation, reject/cancel reasons, concurrent accepts, needs saved before the feature
+- Direct-offer hand-over: slot rules, volunteer and staff collectors, donor code (wrong tries, lock, reissue, two submissions at once), address hidden again after collection, confirm fewer with a note, requirement and shelter stock updated, public certificate with initials only, missed window → donor decision, one extension, expiry releases the reservation, chat permissions
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
 ## Demo
@@ -143,6 +145,7 @@ The suite has 130 tests covering:
 15. Volunteer with a claimed task: **Dashboard** → **Start sharing location** (the browser asks for permission). The shelter's and the donor's dashboards show the volunteer live on a map; **Admin → Map** shows all live volunteers. **Stop sharing** or a confirmed delivery removes it everywhere.
 
 16. Donor: **Find NGOs** → Near me (browser location) or By city → open an NGO → **Offer items** (photos, pickup area/address with consent, or drop-off) → **My offers**. Shelter: **Donation offers** → see area only → **Accept** (reserves the quantity; exact address appears) or **Decline** with a reason. Shelter: **Needs** → Edit → "Direct offers from donors" settings; **Shelter profile** → availability and organisation details. Admin: **Shelters** → Verify or Decline with a reason.
+17. After accepting: Shelter **Donation offers → In progress** → **Schedule pickup** (pick the donor's time) → **Assign collector** (volunteer or own staff). Donor **My offers** shows a 6-digit hand-over code. Volunteer **NGO pickups** → Directions → **Enter donor's code**. Shelter **Confirm received** (fewer needs a reason). Donor gets a certificate; anyone can check it at **/certificates**. Both sides can use **Messages**; either can extend the window once.
 
 The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
 
@@ -159,7 +162,7 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | ✅ |
 | 6 | Live volunteer tracking with role-based visibility (SSE, polling fallback) | ✅ |
 | G1 | Direct offers to NGOs: NGO profile and availability, discovery by radius/city, offers with photos, accept/decline/cancel, reservation against requirements | ✅ |
-| G2 | Collection window + one extension, pickup slot, messages, collector, donor OTP, NGO quantity confirmation, certificate | planned |
+| G2 | Collection window + one extension, pickup slot, messages, collector, donor OTP, NGO quantity confirmation, certificate | ✅ |
 | G3 | Reviews, NGO-reported distribution records, NGO analytics, admin documents and disputes | planned |
 
 ## Known limitations
@@ -167,7 +170,7 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 - Phone cameras can only scan QR codes over HTTPS or on localhost. On a plain-HTTP LAN address, use the "paste code" box on the scan page (admin copies the code text from the QR dialog).
 - Notifications are in-app only (bell, polled every 15 s). No SMS/email (no paid services).
 - Single collection centre.
-- Direct offers (G1) stop at acceptance: scheduling, collector assignment and hand-over confirmation arrive in G2. An accepted offer's 3-day window is shown but not yet enforced by a job.
+- Direct-offer windows are checked every `OFFER_SWEEP_SECONDS` by an in-process timer (one API instance assumed). Chat refreshes every 10 s (no push).
 - Live tracking draws straight lines, not road routes (no free keyless routing API is reliable enough). Volunteers get an OpenStreetMap directions link instead.
 - Browsers only give GPS on HTTPS or localhost, the same as the camera. The stream hub is in-process, so it assumes one API instance.
 

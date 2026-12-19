@@ -41,6 +41,31 @@ const offerSchema = new mongoose.Schema(
     cancelledBy: { type: String, enum: ['DONOR', 'SHELTER', 'ADMIN'], default: undefined },
     acceptedAt: { type: Date, default: null },
     windowEndsAt: { type: Date, default: null }, // collection window (3 days from acceptance)
+    extensionUsed: { type: Boolean, default: false }, // one extension of the window per offer
+    pickupSlot: { type: { from: Date, to: Date, _id: false }, default: undefined }, // agreed by the NGO
+    collector: {
+      type: {
+        kind: { type: String, enum: ['VOLUNTEER', 'STAFF'] },
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, // platform volunteer
+        name: { type: String, trim: true, maxlength: 100 },
+        phone: { type: String, trim: true, maxlength: 20 }, // NGO staff only, shown to the donor
+        _id: false,
+      },
+      default: undefined,
+    },
+    // Hand-over code: derived from (offer id, codeIssuedAt) with a server secret, never stored.
+    codeIssuedAt: { type: Date, default: null },
+    codeAttempts: { type: Number, default: 0 },
+    codeLocked: { type: Boolean, default: false },
+    collectedAt: { type: Date, default: null },
+    receivedQty: { type: Number, default: null, min: 0 },
+    receivedNote: { type: String, trim: true, maxlength: 300 },
+    completedAt: { type: Date, default: null },
+    certificateNo: { type: String, default: undefined },
+    // Window missed: the donor decides (never moved to another NGO automatically).
+    resumeStatus: { type: String, enum: OFFER_STATUS, default: undefined },
+    actionRequiredAt: { type: Date, default: null },
+    decisionDueAt: { type: Date, default: null },
     statusHistory: { type: [historySchema], default: [] },
     isSeed: { type: Boolean, default: false },
   },
@@ -53,6 +78,9 @@ offerSchema.index(
   { unique: true, partialFilterExpression: { status: { $in: [...OFFER_OPEN_STATUS] } }, name: 'one_open_offer_per_requirement' },
 );
 offerSchema.index({ shelterId: 1, status: 1, createdAt: -1 });
+offerSchema.index({ 'collector.userId': 1, status: 1 });
+offerSchema.index({ status: 1, windowEndsAt: 1 });
+offerSchema.index({ certificateNo: 1 }, { unique: true, partialFilterExpression: { certificateNo: { $type: 'string' } } });
 hideFields(offerSchema);
 
 module.exports = mongoose.models.Offer || mongoose.model('Offer', offerSchema);

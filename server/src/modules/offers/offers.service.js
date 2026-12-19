@@ -3,6 +3,7 @@
  * Direct donations (GiveLoop flow): donor -> one shelter/NGO requirement.
  * Phase G1: create (with photos), list/view with privacy rules, NGO accept
  * (reserves requirement quantity) or reject with a reason, cancel by either side.
+ * Hand-over after acceptance (G2) lives in fulfilment.service.js.
  */
 const mongoose = require('mongoose');
 const Offer = require('./offer.model');
@@ -17,11 +18,13 @@ const { paginate } = require('../../shared/utils/response');
 const { withTransaction } = require('../../shared/utils/transaction');
 const { latLng, distanceKm } = require('../../shared/utils/geo');
 const eventBus = require('../../shared/events/eventBus');
+const { deriveCode } = require('./handover');
 
 const { EVENTS } = eventBus;
 const WINDOW_DAYS = 3;
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_PHOTO_BYTES = 800 * 1024;
+const MAX_CODE_ATTEMPTS = 5;
 const MAGIC = {
   'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
@@ -63,25 +66,37 @@ function roleOf(offer, user) {
   if (user.role === 'ADMIN') return 'ADMIN';
   if (user.role === 'DONOR' && same(offer.donorId, user.id)) return 'DONOR';
   if (user.role === 'SHELTER' && same(offer.shelterId, user.shelterId)) return 'SHELTER';
+  // The volunteer an NGO picked as collector, while the hand-over is theirs to do.
+  if (user.role === 'VOLUNTEER' && offer.collector?.kind === 'VOLUNTEER' && same(offer.collector.userId, user.id) && ['COLLECTOR_ASSIGNED', 'COLLECTED', 'COMPLETED'].includes(offer.status)) return 'VOLUNTEER';
   return null;
 }
 
 function toView(offer, viewer) {
   const o = { ...offer };
   const donor = o.donorId && o.donorId._id ? o.donorId : null;
-  // NGOs see a first name only, never the donor's phone or email.
-  o.donor = donor ? { id: String(donor._id), name: viewer === 'SHELTER' ? firstName(donor.name) : donor.name } : { id: String(o.donorId) };
+  // NGOs and collectors see a first name only, never the donor's phone or email.
+  const partial = viewer === 'SHELTER' || viewer === 'VOLUNTEER';
+  o.donor = donor ? { id: String(donor._id), name: partial ? firstName(donor.name) : donor.name } : { id: String(o.donorId) };
   delete o.donorId;
-  const exactShared = viewer !== 'SHELTER' || (o.status !== 'PENDING' && o.shareAddressConsent);
-  if (!exactShared || ['REJECTED', 'EXPIRED'].includes(o.status)) {
-    if (viewer === 'SHELTER') {
-      delete o.pickupAddress;
-      delete o.pickupLocation;
-    }
+  let exactShared = true;
+  if (viewer === 'SHELTER') exactShared = o.status !== 'PENDING' && o.shareAddressConsent && !['REJECTED', 'EXPIRED'].includes(o.status);
+  if (viewer === 'VOLUNTEER') exactShared = o.status === 'COLLECTOR_ASSIGNED' && o.shareAddressConsent;
+  if (!exactShared) {
+    delete o.pickupAddress;
+    delete o.pickupLocation;
   }
   o.pickupPoint = o.pickupLocation ? latLng(o.pickupLocation) : null;
   delete o.pickupLocation;
   o.photoCount = (o.photos || []).length;
+  // Hand-over code: only the donor sees it, only while a collector is on the way.
+  if (viewer === 'DONOR' && o.status === 'COLLECTOR_ASSIGNED' && o.codeIssuedAt && !o.codeLocked) o.handoverCode = deriveCode(o._id, o.codeIssuedAt);
+  o.codeAttemptsLeft = o.codeIssuedAt ? Math.max(0, MAX_CODE_ATTEMPTS - (o.codeAttempts || 0)) : null;
+  delete o.codeIssuedAt;
+  delete o.codeAttempts;
+  if (viewer === 'VOLUNTEER') {
+    delete o.statusHistory;
+    delete o.flags;
+  }
   return o;
 }
 
@@ -174,8 +189,11 @@ async function list({ status, page, limit }, user) {
   else if (user.role === 'SHELTER') {
     if (!user.shelterId) return { items: [], meta: paginate({ page, limit }).meta(0) };
     filter.shelterId = user.shelterId;
+  } else if (user.role === 'VOLUNTEER') {
+    filter['collector.userId'] = user.id;
+    filter.status = { $in: ['COLLECTOR_ASSIGNED', 'COLLECTED', 'COMPLETED'] };
   }
-  if (status?.length) filter.status = { $in: status };
+  if (status?.length) filter.status = filter.status ? { $in: status.filter((x) => filter.status.$in.includes(x)) } : { $in: status };
   const p = paginate({ page, limit });
   const [items, total] = await Promise.all([
     Offer.find(filter).sort({ createdAt: -1, _id: -1 }).skip(p.skip).limit(p.limit).populate(POPULATE).lean(),
@@ -311,9 +329,14 @@ async function cancel(id, { reason }, user) {
 async function completedTotals(shelterId) {
   const [row] = await Offer.aggregate([
     { $match: { shelterId: new mongoose.Types.ObjectId(String(shelterId)), status: 'COMPLETED' } },
-    { $group: { _id: null, donations: { $sum: 1 }, items: { $sum: '$quantity' } } },
+    // What the NGO confirmed it received, not what was offered.
+    { $group: { _id: null, donations: { $sum: 1 }, items: { $sum: { $ifNull: ['$receivedQty', '$quantity'] } } } },
   ]);
   return { donations: row?.donations || 0, items: row?.items || 0 };
 }
 
-module.exports = { create, list, getById, getPhoto, accept, reject, cancel, completedTotals, WINDOW_DAYS };
+module.exports = {
+  create, list, getById, getPhoto, accept, reject, cancel, completedTotals, WINDOW_DAYS,
+  // shared with fulfilment.service.js
+  internals: { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, MAX_CODE_ATTEMPTS, DAY },
+};
