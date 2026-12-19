@@ -35,8 +35,9 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
-// Offers carry up to 3 resized photos; every other route keeps the 100 kB limit.
+// Offers carry up to 3 resized photos and NGO documents up to 2 MB; every other route keeps the 100 kB limit.
 app.use('/api/offers', express.json({ limit: '3mb' }));
+app.use(/^\/api\/shelters\/[0-9a-fA-F]{24}\/documents$/, express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '100kb' }));
 if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 

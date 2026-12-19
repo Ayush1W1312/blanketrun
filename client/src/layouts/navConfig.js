@@ -1,7 +1,7 @@
 // Sidebar links per role. Fixed in Phase 1; extended for direct offers to NGOs (GiveLoop G1).
 import {
   LayoutDashboard, HeartHandshake, ListChecks, Package, Warehouse, Building2, ClipboardList,
-  Scale, Boxes, Map, Users, Home, Truck, History, QrCode, KeyRound, UserCircle, ClipboardCheck, Search, HandHeart, Inbox, PackageOpen,
+  Scale, Boxes, Map, Users, Home, Truck, History, QrCode, KeyRound, UserCircle, ClipboardCheck, Search, HandHeart, Inbox, PackageOpen, HandHelping, BarChart3, ShieldAlert,
 } from 'lucide-react';
 
 export const NAV = {
@@ -17,6 +17,8 @@ export const NAV = {
     { to: '/shelter/needs', label: 'Needs', icon: ClipboardList },
     { to: '/shelter/bundles', label: 'Incoming bundles', icon: Package },
     { to: '/shelter/offers', label: 'Donation offers', icon: Inbox },
+    { to: '/shelter/distributions', label: 'Distributions', icon: HandHelping },
+    { to: '/shelter/insights', label: 'Insights', icon: BarChart3 },
     { to: '/shelter/history', label: 'History', icon: History },
     { to: '/shelter/profile', label: 'Shelter profile', icon: Home },
   ],
@@ -39,6 +41,7 @@ export const NAV = {
     { to: '/admin/bundles', label: 'Bundles', icon: Boxes },
     { to: '/admin/map', label: 'Map', icon: Map },
     { to: '/admin/users', label: 'Users', icon: Users },
+    { to: '/admin/trust', label: 'Trust & safety', icon: ShieldAlert },
   ],
 };
 

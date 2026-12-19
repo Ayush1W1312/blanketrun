@@ -3,6 +3,9 @@ const { ok, created } = require('../../shared/utils/response');
 const service = require('./offers.service');
 const discovery = require('./discovery.service');
 const fulfilment = require('./fulfilment.service');
+const trust = require('./trust.service');
+const ApiError = require('../../shared/utils/ApiError');
+const codes = require('../../shared/utils/codes');
 
 module.exports = {
   create: async (req, res) => created(res, await service.create(req.body, req.user)),
@@ -29,6 +32,25 @@ module.exports = {
   messages: async (req, res) => ok(res, await fulfilment.messages(req.params.id, req.user)),
   postMessage: async (req, res) => created(res, await fulfilment.postMessage(req.params.id, req.body, req.user)),
   certificate: async (req, res) => ok(res, await fulfilment.certificate(req.params.no)),
+  review: async (req, res) => created(res, await trust.createReview(req.params.id, req.body, req.user)),
+  replyReview: async (req, res) => ok(res, await trust.replyReview(req.params.id, req.body, req.user)),
+  reviews: async (req, res) => {
+    const { items, meta } = await trust.listReviews(req.query);
+    ok(res, items, meta);
+  },
+  hideReview: async (req, res) => ok(res, await trust.setReviewHidden(req.params.reviewId, true, req.body.reason, req.user)),
+  unhideReview: async (req, res) => ok(res, await trust.setReviewHidden(req.params.reviewId, false, null, req.user)),
+  openDispute: async (req, res) => created(res, await trust.openDispute(req.params.id, req.body, req.user)),
+  disputes: async (req, res) => {
+    const { items, meta } = await trust.listDisputes(req.query, req.user);
+    ok(res, items, meta);
+  },
+  resolveDispute: async (req, res) => ok(res, await trust.resolveDispute(req.params.disputeId, req.body, req.user)),
+  insights: async (req, res) => {
+    const shelterId = req.user.role === 'ADMIN' ? req.query.shelterId : req.user.shelterId;
+    if (!shelterId) throw new ApiError(req.user.role === 'ADMIN' ? 400 : 404, req.user.role === 'ADMIN' ? codes.VALIDATION_ERROR : codes.NOT_FOUND, req.user.role === 'ADMIN' ? 'Pass shelterId' : 'Set up your shelter first');
+    ok(res, await trust.insights(shelterId));
+  },
   cities: async (req, res) => ok(res, await discovery.cities()),
   ngos: async (req, res) => {
     const { items, meta } = await discovery.ngos(req.query);

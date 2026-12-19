@@ -221,6 +221,24 @@ function registerSubscribers() {
       link: '/donor/offers',
     });
   });
+  // G3: trust
+  eventBus.on(EVENTS.REVIEW_CREATED, async (p) => {
+    await notify([p.ngoUserId], { type: EVENTS.REVIEW_CREATED, title: 'New review', message: `A donor rated your organisation ${p.rating} out of 5. You can reply once.`, link: '/shelter/offers' });
+  });
+  eventBus.on(EVENTS.DISPUTE_OPENED, async (p) => {
+    await notify(await users.getAdminIds(), { type: EVENTS.DISPUTE_OPENED, title: 'Problem reported', message: `The ${p.role === 'DONOR' ? 'donor' : 'NGO'} reported a problem on a direct donation (${p.reason.toLowerCase().replace(/_/g, ' ')}).`, link: '/admin/trust' });
+    await notify([p.otherUserId], { type: EVENTS.DISPUTE_OPENED, title: 'Problem reported on an offer', message: `The ${p.role === 'DONOR' ? 'donor' : 'NGO'} reported a problem. A BlanketRun admin will review it.`, link: p.role === 'DONOR' ? '/shelter/offers' : '/donor/offers' });
+  });
+  eventBus.on(EVENTS.DISPUTE_RESOLVED, async (p) => {
+    await notify([p.donorId], { type: EVENTS.DISPUTE_RESOLVED, title: 'Report closed', message: `An admin closed the report (${p.outcome.toLowerCase()}): ${p.note}`, link: '/donor/offers' });
+    await notify([p.ngoUserId], { type: EVENTS.DISPUTE_RESOLVED, title: 'Report closed', message: `An admin closed the report (${p.outcome.toLowerCase()}): ${p.note}`, link: '/shelter/offers' });
+  });
+  eventBus.on(EVENTS.DOCUMENT_UPLOADED, async (p) => {
+    await notify(await users.getAdminIds(), { type: EVENTS.DOCUMENT_UPLOADED, title: 'Document to review', message: `${p.shelterName} uploaded a ${p.kind.toLowerCase().replace(/_/g, ' ')} document.`, link: '/admin/shelters' });
+  });
+  eventBus.on(EVENTS.DOCUMENT_REVIEWED, async (p) => {
+    await notify([p.ngoUserId], { type: EVENTS.DOCUMENT_REVIEWED, title: `Document ${p.status.toLowerCase()}`, message: `Your ${p.kind.toLowerCase().replace(/_/g, ' ')} document was ${p.status.toLowerCase()}${p.note ? `: ${p.note}` : ''}.`, link: '/shelter/profile' });
+  });
   eventBus.on(EVENTS.OFFER_MESSAGE, async (p) => {
     for (const r of p.recipients) {
       await notify([r.userId], { type: EVENTS.OFFER_MESSAGE, title: 'New message', message: `${p.fromLabel} sent a message about a donation offer.`, link: r.link });

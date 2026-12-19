@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { sheltersApi } from '../../api/shelters';
 import { AVAILABILITY_OPTIONS, CATEGORIES, CATEGORY_LABEL, ORGANIZATION_TYPE_OPTIONS, URGENCY_OPTIONS, fieldErrors } from '../../lib/constants';
 import useMyShelter from './useMyShelter';
+import ShelterDocuments from './ShelterDocuments';
 
 const emptyOrg = { registrationNumber: '', organizationType: '', representativeName: '', contactEmail: '' };
 const empty = {
@@ -155,6 +156,7 @@ export default function ShelterProfile() {
           <Button type="submit" size="lg" icon={Save} loading={saving}>{shelter ? 'Save changes' : 'Create shelter'}</Button>
         </div>
       </form>
+      {shelter && <ShelterDocuments shelterId={shelter._id} />}
     </div>
   );
 }

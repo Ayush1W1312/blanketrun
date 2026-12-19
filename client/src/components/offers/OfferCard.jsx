@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Award, CalendarClock, ChevronDown, Clock, KeyRound, Lock, MapPin, Package, UserCheck } from 'lucide-react';
 import { Badge } from '../ui';
 import OfferPhotos from './OfferPhotos';
-import { CATEGORY_LABEL, CONDITION_LABEL, OFFER_STATUS_LABEL, fmtDate, fmtDateTime } from '../../lib/constants';
+import Stars from './Stars';
+import { CATEGORY_LABEL, CONDITION_LABEL, DISPUTE_REASON_LABEL, OFFER_STATUS_LABEL, fmtDate, fmtDateTime } from '../../lib/constants';
 
 export default function OfferCard({ offer, viewer, actions }) {
   const need = offer.needRequestId || {};
@@ -76,6 +77,19 @@ export default function OfferCard({ offer, viewer, actions }) {
         </div>
       )}
 
+      {offer.review && (
+        <div className="mt-3 rounded-lg bg-amber-50/60 px-3 py-2 text-xs text-slate-700">
+          <div className="flex flex-wrap items-center gap-2"><Stars value={offer.review.rating} size="h-3.5 w-3.5" />{offer.review.hidden && <span className="text-red-600">Hidden by an admin</span>}</div>
+          {offer.review.comment && <p className="mt-1">“{offer.review.comment}”</p>}
+          {offer.review.reply && <p className="mt-1 text-slate-600"><strong>NGO reply:</strong> {offer.review.reply}</p>}
+        </div>
+      )}
+      {offer.dispute && (
+        <p className={`mt-2 rounded-lg px-3 py-2 text-xs ${offer.dispute.status === 'OPEN' ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-700'}`}>
+          <strong>Problem report ({offer.dispute.status.toLowerCase()}):</strong> {DISPUTE_REASON_LABEL[offer.dispute.reason]}, raised by the {offer.dispute.raisedByRole === 'DONOR' ? 'donor' : 'NGO'}.
+          {offer.dispute.resolutionNote && ` Admin: ${offer.dispute.resolutionNote}`}
+        </p>
+      )}
       {reason && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"><strong>Reason:</strong> {reason}</p>}
 
       <details className="group mt-3">

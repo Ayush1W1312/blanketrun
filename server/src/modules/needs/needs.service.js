@@ -209,4 +209,30 @@ async function adjustReserved(needId, delta, { session, expect } = {}) {
   if (res.modifiedCount !== 1) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This requirement changed at the same time. Try again.');
 }
 
-module.exports = { create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage, summarizeActiveByShelter, listActiveForShelters, getNeedById, adjustReserved };
+/**
+ * Admin correction of a confirmed quantity (dispute outcome): fulfilledQty += delta (delta may be negative).
+ * Lowering can reopen a fulfilled need, unless the shelter already has another active need for that item.
+ */
+async function adjustFulfilled(needRequestId, delta, { session, actorId, note } = {}) {
+  if (!Number.isInteger(delta) || delta === 0) return null;
+  const need = await NeedRequest.findById(needRequestId).session(session || null);
+  if (!need) throw new ApiError(404, codes.NOT_FOUND, 'Need not found');
+  const fulfilledQty = Math.max(0, need.fulfilledQty + delta);
+  let status = need.status;
+  if (status !== 'CANCELLED') {
+    status = fulfilledQty >= need.quantityNeeded ? 'FULFILLED' : fulfilledQty > 0 ? 'PARTIALLY_FULFILLED' : 'OPEN';
+    if (need.status === 'FULFILLED' && status !== 'FULFILLED') {
+      const other = await NeedRequest.exists({ _id: { $ne: need._id }, shelterId: need.shelterId, category: need.category, status: { $in: [...NEED_ACTIVE_STATUS] } }).session(session || null);
+      if (other) status = 'FULFILLED';
+    }
+  }
+  const res = await NeedRequest.updateOne(
+    { _id: needRequestId, fulfilledQty: need.fulfilledQty },
+    { $set: { fulfilledQty, status }, $push: { statusHistory: { status, by: actorId || null, note: note || `Correction: ${delta > 0 ? '+' : ''}${delta}`, newQty: need.quantityNeeded } } },
+    { session },
+  );
+  if (res.modifiedCount !== 1) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'Need changed concurrently');
+  return { needId: need._id, fulfilledQty, status };
+}
+
+module.exports = { adjustFulfilled, create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage, summarizeActiveByShelter, listActiveForShelters, getNeedById, adjustReserved };

@@ -93,6 +93,10 @@ Direct donor → NGO offers and NGO discovery. Uses `shelters`, `needs` and `bun
 
 `fulfilment.service.js` (G2) adds schedule, one extension, collector, hand-over code (`handover.js`), collect, confirm (uses `needs.applyNeedFulfillment` and `shelters.recordShelterDelivery`), the donor's decision, messages (`OfferMessage`), the public certificate, and `sweep(now)`, exported as `sweepOfferWindows` and run by `server.js` every `OFFER_SWEEP_SECONDS`. Uses `users.getVolunteerIds` / `getUserById` for collector choice.
 
+`trust.service.js` (G3) adds reviews (`Review`), problem reports (`Dispute`) with admin resolution, and NGO insights. A quantity correction uses `needs.adjustFulfilled` and `shelters.adjustStock` inside one transaction. Discovery cards carry the rating; the NGO profile carries visible reviews and `shelters.distributionSummary`.
+
+**shelters (G3 additions):** `records.service.js` holds NGO-reported distributions (`Distribution`) and verification documents (`ShelterDocument`, bytes hidden by default). Exports `adjustStock` and `distributionSummary`. **needs (G3):** exports `adjustFulfilled(needId, delta, { session })`.
+
 ### analytics (M2, implemented)
 Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `publicImpact` are built only from the functions above. Exports `{ router, publicRouter }`; `publicRouter` serves `/api/public/impact`.
 

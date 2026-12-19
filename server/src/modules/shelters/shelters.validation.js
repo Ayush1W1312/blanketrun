@@ -1,6 +1,7 @@
 'use strict';
 const { z } = require('zod');
-const { URGENCIES, CATEGORIES, DONATION_AVAILABILITY, ORGANIZATION_TYPES } = require('../../shared/utils/constants');
+const { URGENCIES, CATEGORIES, DONATION_AVAILABILITY, ORGANIZATION_TYPES, DOCUMENT_KINDS } = require('../../shared/utils/constants');
+const { objectId } = require('../../shared/middleware/validate');
 const { paginationQuery } = require('../../shared/utils/response');
 
 const latLng = z
@@ -46,4 +47,26 @@ const listQuery = paginationQuery.extend({
   verified: z.enum(['true', 'false']).optional(),
 });
 
-module.exports = { createBody, updateBody, rejectBody, listQuery, latLng };
+// G3: NGO records
+const distributionBody = z
+  .object({
+    category: z.enum(CATEGORIES),
+    quantity: z.number().int().min(1).max(10000),
+    distributedOn: z.coerce.date(),
+    beneficiaries: z.number().int().min(1).max(100000).optional(),
+    area: z.string().trim().min(2).max(120).optional(),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+const documentBody = z
+  .object({
+    kind: z.enum(DOCUMENT_KINDS),
+    filename: z.string().trim().min(1).max(120).regex(/^[^\\/:*?"<>|]+$/, 'Use a plain file name'),
+    file: z.string().max(2_900_000).regex(/^data:(application\/pdf|image\/jpeg|image\/png);base64,[A-Za-z0-9+/=]+$/, 'Upload a PDF, JPEG or PNG'),
+  })
+  .strict();
+const documentReviewBody = z.object({ status: z.enum(['ACCEPTED', 'REJECTED']), note: z.string().trim().max(300).optional() }).strict()
+  .refine((b) => b.status !== 'REJECTED' || (b.note && b.note.length >= 3), { message: 'Say why the document was rejected', path: ['note'] });
+const docParams = z.object({ id: objectId, docId: objectId });
+
+module.exports = { createBody, updateBody, rejectBody, listQuery, latLng, distributionBody, documentBody, documentReviewBody, docParams };

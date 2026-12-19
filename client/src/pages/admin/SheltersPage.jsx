@@ -1,10 +1,11 @@
 // Owner: M1. Review and verify shelters.
 import { useState } from 'react';
-import { Building2, ShieldCheck, ShieldX } from 'lucide-react';
+import { BarChart3, Building2, FileText, ShieldCheck, ShieldX } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
 import ReasonModal from '../../components/offers/ReasonModal';
+import { ShelterDocsModal, ShelterInsightsModal } from './ShelterDocsModal';
 import { Badge, Button, Card, EmptyState, Table, cn, useToast } from '../../components/ui';
 import { sheltersApi } from '../../api/shelters';
 import useAsync from '../../lib/useAsync';
@@ -24,6 +25,8 @@ export default function SheltersPage() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(null);
   const [rejecting, setRejecting] = useState(null);
+  const [docsFor, setDocsFor] = useState(null);
+  const [insightsFor, setInsightsFor] = useState(null);
   const { data, error, loading, reload } = useAsync(() => sheltersApi.list({ page, limit: 20, ...(verified ? { verified } : {}) }), [verified, page]);
 
   const verify = async (s) => {
@@ -74,6 +77,8 @@ export default function SheltersPage() {
       header: '',
       render: (s) => (
         <div className="flex gap-1">
+          <Button size="sm" variant="ghost" icon={FileText} onClick={() => setDocsFor(s)}>Docs{s.documents?.total ? ` (${s.documents.total}${s.documents.pending ? `, ${s.documents.pending} new` : ''})` : ''}</Button>
+          {s.verified && <Button size="sm" variant="ghost" icon={BarChart3} onClick={() => setInsightsFor(s)} aria-label={`Insights for ${s.name}`} />}
           {!s.verified && <Button size="sm" icon={ShieldCheck} loading={busy === s._id} onClick={() => verify(s)}>Verify</Button>}
           {(s.verified || !s.verificationRejectedReason) && <Button size="sm" variant="ghost" icon={ShieldX} onClick={() => setRejecting(s)}>{s.verified ? 'Withdraw' : 'Decline'}</Button>}
         </div>
@@ -99,6 +104,8 @@ export default function SheltersPage() {
           </>
         )}
       </Card>
+      {docsFor && <ShelterDocsModal shelter={docsFor} onClose={() => setDocsFor(null)} onChanged={reload} />}
+      {insightsFor && <ShelterInsightsModal shelter={insightsFor} onClose={() => setInsightsFor(null)} />}
       {rejecting && (
         <ReasonModal
           title={rejecting.verified ? `Withdraw verification of ${rejecting.name}?` : `Decline ${rejecting.name}?`}

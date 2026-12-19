@@ -38,6 +38,10 @@ export const STATUS_TONE = {
   COMPLETED: 'success',
   ACTION_REQUIRED: 'danger',
   EXPIRED: 'neutral',
+  // disputes
+  OPEN_DISPUTE: 'danger',
+  RESOLVED: 'success',
+  DISMISSED: 'neutral',
   // NGO availability
   ACCEPTING: 'success',
   PAUSED: 'warning',

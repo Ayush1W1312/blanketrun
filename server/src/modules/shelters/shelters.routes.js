@@ -17,4 +17,14 @@ router.patch('/:id', requireRole('ADMIN', 'SHELTER'), validate({ params: idParam
 router.post('/:id/verify', requireRole('ADMIN'), validate({ params: idParams }), asyncHandler(controller.verify));
 router.post('/:id/reject', requireRole('ADMIN'), validate({ params: idParams, body: v.rejectBody }), asyncHandler(controller.reject));
 
+// G3: distributions (NGO-reported) and verification documents
+const docParams = validate({ params: v.docParams });
+router.get('/:id/distributions', requireRole('ADMIN', 'SHELTER'), validate({ params: idParams, query: v.listQuery }), asyncHandler(controller.distributions));
+router.post('/:id/distributions', requireRole('SHELTER'), validate({ params: idParams, body: v.distributionBody }), asyncHandler(controller.addDistribution));
+router.get('/:id/documents', requireRole('ADMIN', 'SHELTER'), validate({ params: idParams }), asyncHandler(controller.documents));
+router.post('/:id/documents', requireRole('SHELTER'), validate({ params: idParams, body: v.documentBody }), asyncHandler(controller.uploadDocument));
+router.get('/:id/documents/:docId', requireRole('ADMIN', 'SHELTER'), docParams, asyncHandler(controller.documentFile));
+router.delete('/:id/documents/:docId', requireRole('SHELTER'), docParams, asyncHandler(controller.deleteDocument));
+router.post('/:id/documents/:docId/review', requireRole('ADMIN'), validate({ params: v.docParams, body: v.documentReviewBody }), asyncHandler(controller.reviewDocument));
+
 module.exports = router;

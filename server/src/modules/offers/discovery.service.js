@@ -12,6 +12,7 @@ const ApiError = require('../../shared/utils/ApiError');
 const codes = require('../../shared/utils/codes');
 const { latLng, distanceKm } = require('../../shared/utils/geo');
 const { completedTotals } = require('./offers.service');
+const trust = require('./trust.service');
 
 const URGENCY_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
 const AVAILABILITY_RANK = { ACCEPTING: 0, PAUSED: 1, NOT_ACCEPTING: 2 };
@@ -98,6 +99,8 @@ async function ngos({ lat, lng, radiusKm, city, category, condition }) {
         b.topUrgency - a.topUrgency ||
         (a.distanceKm ?? 0) - (b.distanceKm ?? 0),
     );
+  const ratings = await trust.ratingsFor(items.map((i) => i.id));
+  for (const i of items) i.rating = ratings[i.id] || { average: null, count: 0 };
   return { items, meta: { total: items.length, outsideScope: all.length - inScope.length } };
 }
 
@@ -111,6 +114,9 @@ async function ngoProfile(id, origin) {
   // Platform-recorded only. Reviews arrive in a later phase.
   const totals = await completedTotals(s._id);
   profile.record = { directDonationsCompleted: totals.donations, itemsReceivedDirect: totals.items, lastDeliveryAt: s.lastDeliveryAt || null };
+  // Donor ratings (hidden ones excluded) and what the NGO itself reports handing out.
+  profile.reviews = await trust.reviewSummary(s._id, { recent: 5 });
+  profile.distributions = await shelters.distributionSummary(s._id, { recent: 5 });
   return profile;
 }
 

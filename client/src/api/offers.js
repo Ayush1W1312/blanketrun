@@ -19,6 +19,16 @@ export const offersApi = {
   decide: (id, action, reason) => request({ method: 'POST', url: `/offers/${id}/decision`, data: reason ? { action, reason } : { action } }).then((r) => r.data),
   messages: (id) => request({ method: 'GET', url: `/offers/${id}/messages` }).then((r) => r.data),
   sendMessage: (id, text) => request({ method: 'POST', url: `/offers/${id}/messages`, data: { text } }).then((r) => r.data),
+  // G3: trust
+  review: (id, rating, comment) => request({ method: 'POST', url: `/offers/${id}/review`, data: comment ? { rating, comment } : { rating } }).then((r) => r.data),
+  replyReview: (id, text) => request({ method: 'POST', url: `/offers/${id}/review/reply`, data: { text } }).then((r) => r.data),
+  reviews: (params) => request({ method: 'GET', url: '/offers/reviews', params }),
+  hideReview: (reviewId, reason) => request({ method: 'POST', url: `/offers/reviews/${reviewId}/hide`, data: { reason } }).then((r) => r.data),
+  unhideReview: (reviewId) => request({ method: 'POST', url: `/offers/reviews/${reviewId}/unhide`, data: {} }).then((r) => r.data),
+  openDispute: (id, reason, description) => request({ method: 'POST', url: `/offers/${id}/disputes`, data: { reason, description } }).then((r) => r.data),
+  disputes: (params) => request({ method: 'GET', url: '/offers/disputes', params }),
+  resolveDispute: (disputeId, body) => request({ method: 'POST', url: `/offers/disputes/${disputeId}/resolve`, data: body }).then((r) => r.data),
+  insights: (shelterId) => request({ method: 'GET', url: '/offers/insights', params: shelterId ? { shelterId } : undefined }).then((r) => r.data),
   /** Photo bytes with the auth header (never a token in the URL). Returns a Blob. */
   photo: (id, photoId) => api.get(`/offers/${id}/photos/${photoId}`, { responseType: 'blob' }).then((r) => r.data),
 };

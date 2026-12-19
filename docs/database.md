@@ -111,6 +111,18 @@ G2 fields: `extensionUsed`, `pickupSlot { from, to }`, `collector { kind: VOLUNT
 ## offerphotos (module: offers)
 `offerId`, `mime`, `size`, `data` (Buffer, hidden by default). Max 3 per offer, ≤ 800 KB each, type checked from the bytes.
 
+## reviews (module: offers)
+`offerId` (unique), `shelterId`, `donorId`, `rating` 1–5, `comment`, `reply`, `repliedAt`, `hidden`, `hiddenReason`, `hiddenBy`. Index `{ shelterId, hidden, createdAt }`.
+
+## disputes (module: offers)
+`offerId`, `shelterId`, `donorId`, `raisedBy`, `raisedByRole`, `reason`, `description`, `status` (OPEN/RESOLVED/DISMISSED), `resolutionNote`, `correction { fromQty, toQty }`, `resolvedBy`, `resolvedAt`. **Partial unique index** on `offerId` while OPEN.
+
+## distributions (module: shelters)
+NGO-reported hand-outs: `shelterId`, `category`, `quantity`, `distributedOn`, `beneficiaries`, `area`, `note`, `reportedBy`, `source: NGO_REPORTED`. Index `{ shelterId, distributedOn }`.
+
+## shelterdocuments (module: shelters)
+`shelterId`, `kind`, `filename`, `mime` (PDF/JPEG/PNG), `bytes`, `data` (Buffer, hidden by default), `status` (PENDING/ACCEPTED/REJECTED), `reviewNote`, `reviewedBy`, `reviewedAt`, `uploadedBy`.
+
 ## shelters: G1 fields
 `city`, `description`, `donationAvailability` (`ACCEPTING` / `PAUSED` / `NOT_ACCEPTING`), `availabilityNote`, `organization { registrationNumber, organizationType, representativeName, contactEmail }` (admin-only), `verificationScope`, `verificationRejectedReason`.
 

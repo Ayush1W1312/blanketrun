@@ -6,6 +6,7 @@ import ErrorState from '../../components/ErrorState';
 import { Badge, Button, Card, EmptyState, PageSpinner } from '../../components/ui';
 import { discoverApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
+import Stars from '../../components/offers/Stars';
 import { AVAILABILITY_LABEL, CATEGORY_LABEL, CONDITION_LABEL, fmtDate } from '../../lib/constants';
 
 function originFrom(params) {
@@ -94,6 +95,42 @@ export default function NgoProfile() {
           <div><dt className="text-xs text-slate-500">Last delivery through BlanketRun</dt><dd className="flex items-center gap-1.5 text-sm font-medium text-navy-900"><Truck className="h-4 w-4 text-slate-400" aria-hidden />{ngo.record.lastDeliveryAt ? fmtDate(ngo.record.lastDeliveryAt) : 'None yet'}</dd></div>
         </dl>
       </Card>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card title="Donor reviews" subtitle="From donors whose direct donations this NGO confirmed." action={<Stars value={ngo.reviews?.average} count={ngo.reviews?.count} />}>
+          {!ngo.reviews?.latest?.length ? (
+            <p className="text-sm text-slate-500">No reviews yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {ngo.reviews.latest.map((r, i) => (
+                <li key={i} className="border-b border-slate-100 pb-3 last:border-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2"><Stars value={r.rating} size="h-3.5 w-3.5" /><span className="text-xs text-slate-500">{r.donor} · {fmtDate(r.at)}</span></div>
+                  {r.comment && <p className="mt-1 text-sm text-slate-700">{r.comment}</p>}
+                  {r.reply && <p className="mt-1 text-xs text-slate-600"><strong>NGO reply:</strong> {r.reply}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Distributions" subtitle="Reported by the NGO itself. BlanketRun did not witness these.">
+          {!ngo.distributions?.byCategory?.length ? (
+            <p className="text-sm text-slate-500">The NGO has not reported any distributions yet.</p>
+          ) : (
+            <div className="space-y-3">
+              <ul className="flex flex-wrap gap-2">
+                {ngo.distributions.byCategory.map((d) => (
+                  <li key={d.category} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-700"><strong>{d.quantity}</strong> {CATEGORY_LABEL[d.category].toLowerCase()} in {d.records} report{d.records === 1 ? '' : 's'}{d.beneficiaries ? ` · ${d.beneficiaries} people` : ''}</li>
+                ))}
+              </ul>
+              <ul className="space-y-1 text-xs text-slate-600">
+                {ngo.distributions.latest.map((d) => (
+                  <li key={d._id}>{fmtDate(d.distributedOn)}: {d.quantity} {CATEGORY_LABEL[d.category].toLowerCase()}{d.area ? ` at ${d.area}` : ''}{d.beneficiaries ? ` to ${d.beneficiaries} people` : ''}</li>
+                ))}
+              </ul>
+              <p className="inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">NGO-reported</p>
+            </div>
+          )}
+        </Card>
+      </div>
       <Card title="Current requirements">
         {ngo.requirements.length === 0 ? (
           <EmptyState icon={ClipboardList} title="No active requirements" />

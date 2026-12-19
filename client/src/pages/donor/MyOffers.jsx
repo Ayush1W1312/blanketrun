@@ -1,7 +1,7 @@
 // Donor: direct offers made to NGOs, with status and cancel.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarPlus, HandHeart, KeyRound, MessageSquare, Search, XCircle } from 'lucide-react';
+import { AlertOctagon, CalendarPlus, HandHeart, KeyRound, MessageSquare, Search, Star, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
@@ -9,6 +9,7 @@ import OfferCard from '../../components/offers/OfferCard';
 import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
 import OfferMessages from '../../components/offers/OfferMessages';
+import { DisputeModal, ReviewModal } from '../../components/offers/TrustModals';
 import { Button, Card, EmptyState, PageSpinner, useToast } from '../../components/ui';
 import { offersApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
@@ -27,6 +28,7 @@ export default function MyOffers() {
   const [page, setPage] = useState(1);
   const [cancelling, setCancelling] = useState(null);
   const [chat, setChat] = useState(null);
+  const [trust, setTrust] = useState(null); // { kind: 'review' | 'dispute', offer }
   const [busy, setBusy] = useState(null);
   const navigate = useNavigate();
 
@@ -47,6 +49,8 @@ export default function MyOffers() {
 
   const actionsFor = (o) => {
     const b = [];
+    if (o.status === 'COMPLETED' && !o.review) b.push(<Button key="rate" size="sm" icon={Star} onClick={() => setTrust({ kind: 'review', offer: o })}>Rate this NGO</Button>);
+    if (!['PENDING', 'REJECTED'].includes(o.status) && o.dispute?.status !== 'OPEN') b.push(<Button key="dispute" size="sm" variant="ghost" icon={AlertOctagon} onClick={() => setTrust({ kind: 'dispute', offer: o })}>Report a problem</Button>);
     if (!['REJECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) b.push(<Button key="chat" size="sm" variant="ghost" icon={MessageSquare} onClick={() => setChat(o)}>Messages</Button>);
     if (o.status === 'ACTION_REQUIRED') {
       if (!o.extensionUsed) b.push(<Button key="ext" size="sm" icon={CalendarPlus} loading={busy === `ext${o._id}`} onClick={() => act(`ext${o._id}`, () => offersApi.decide(o._id, 'EXTEND'), 'Window extended by 2 days')}>Extend 2 days</Button>);
@@ -90,6 +94,8 @@ export default function MyOffers() {
           <Pager meta={data?.meta} onPage={setPage} />
         </>
       )}
+      {trust?.kind === 'review' && <ReviewModal offer={trust.offer} onClose={() => setTrust(null)} onDone={reload} />}
+      {trust?.kind === 'dispute' && <DisputeModal offer={trust.offer} onClose={() => setTrust(null)} onDone={reload} />}
       {chat && <OfferMessages offer={chat} title={`Messages with ${chat.shelterId?.name || 'the NGO'}`} onClose={() => setChat(null)} />}
       {cancelling && (
         <ReasonModal

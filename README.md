@@ -102,7 +102,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 138 tests covering:
+The suite has 144 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -123,6 +123,7 @@ The suite has 138 tests covering:
 - Live tracking: off by default, start/stop, strict updates (no posting for another volunteer), donor/shelter/volunteer/admin visibility, unrelated users see nothing, confirm/cancel/unassign end visibility, stale shown as stale, delivery works without sharing, SSE snapshots
 - Direct offers to NGOs: profile/availability/admin reject, radius and city discovery (verified only, matching ranks first), offer rules (availability, open requirement, condition, deadline, drop-off, consent, one open offer, photo bytes), privacy before/after acceptance, accept reserves and feeds allocation, reject/cancel reasons, concurrent accepts, needs saved before the feature
 - Direct-offer hand-over: slot rules, volunteer and staff collectors, donor code (wrong tries, lock, reissue, two submissions at once), address hidden again after collection, confirm fewer with a note, requirement and shelter stock updated, public certificate with initials only, missed window → donor decision, one extension, expiry releases the reservation, chat permissions
+- Trust (G3): one review per completed offer and one reply, hidden reviews leave the rating, one open problem report, admin correction updates offer/need/stock/certificate together, NGO-reported distributions take stock atomically, document type checks and limits, insights numbers
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
 ## Demo
@@ -146,6 +147,7 @@ The suite has 138 tests covering:
 
 16. Donor: **Find NGOs** → Near me (browser location) or By city → open an NGO → **Offer items** (photos, pickup area/address with consent, or drop-off) → **My offers**. Shelter: **Donation offers** → see area only → **Accept** (reserves the quantity; exact address appears) or **Decline** with a reason. Shelter: **Needs** → Edit → "Direct offers from donors" settings; **Shelter profile** → availability and organisation details. Admin: **Shelters** → Verify or Decline with a reason.
 17. After accepting: Shelter **Donation offers → In progress** → **Schedule pickup** (pick the donor's time) → **Assign collector** (volunteer or own staff). Donor **My offers** shows a 6-digit hand-over code. Volunteer **NGO pickups** → Directions → **Enter donor's code**. Shelter **Confirm received** (fewer needs a reason). Donor gets a certificate; anyone can check it at **/certificates**. Both sides can use **Messages**; either can extend the window once.
+18. Trust: donor **My offers → Rate this NGO** or **Report a problem**; NGO **Reply to review**. Shelter **Distributions** (records hand-outs, marked NGO-reported), **Insights**, and **Shelter profile → Documents**. Admin **Shelters → Docs** (accept/reject) and **Insights**; **Trust & safety** to resolve reports (optionally correct the received quantity) and hide reviews.
 
 The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
 
@@ -163,7 +165,7 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 | 6 | Live volunteer tracking with role-based visibility (SSE, polling fallback) | ✅ |
 | G1 | Direct offers to NGOs: NGO profile and availability, discovery by radius/city, offers with photos, accept/decline/cancel, reservation against requirements | ✅ |
 | G2 | Collection window + one extension, pickup slot, messages, collector, donor OTP, NGO quantity confirmation, certificate | ✅ |
-| G3 | Reviews, NGO-reported distribution records, NGO analytics, admin documents and disputes | planned |
+| G3 | Reviews, NGO-reported distribution records, NGO analytics, admin documents and disputes | ✅ |
 
 ## Known limitations
 

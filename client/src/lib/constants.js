@@ -68,3 +68,20 @@ export const UNIT_OPTIONS = [
 ];
 export const RADIUS_OPTIONS = [5, 10, 25, 50].map((r) => ({ value: String(r), label: `${r} km` }));
 export const CONDITION_LABEL = { NEW: 'New', GOOD: 'Good', USABLE: 'Usable' };
+
+export const DISPUTE_REASON_OPTIONS = [
+  { value: 'QUANTITY_MISMATCH', label: 'Quantity is wrong' },
+  { value: 'NOT_COLLECTED', label: 'Items were not collected / not brought' },
+  { value: 'ITEMS_NOT_AS_DESCRIBED', label: 'Items not as described' },
+  { value: 'MISCONDUCT', label: 'Rude or unsafe behaviour' },
+  { value: 'OTHER', label: 'Something else' },
+];
+export const DISPUTE_REASON_LABEL = Object.fromEntries(DISPUTE_REASON_OPTIONS.map((o) => [o.value, o.label]));
+export const DOCUMENT_KIND_OPTIONS = [
+  { value: 'REGISTRATION', label: 'Registration certificate' },
+  { value: 'ADDRESS_PROOF', label: 'Address proof' },
+  { value: 'TAX_EXEMPTION', label: 'Tax exemption (12A / 80G)' },
+  { value: 'ID_OF_REPRESENTATIVE', label: 'ID of representative' },
+  { value: 'OTHER', label: 'Other' },
+];
+export const DOCUMENT_KIND_LABEL = Object.fromEntries(DOCUMENT_KIND_OPTIONS.map((o) => [o.value, o.label]));

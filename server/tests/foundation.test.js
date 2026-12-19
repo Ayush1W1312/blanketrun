@@ -47,10 +47,10 @@ describe('Common API conventions', () => {
 });
 
 describe('Models and indexes', () => {
-  test('all 16 models are registered', () => {
+  test('all 20 models are registered', () => {
     expect(Object.keys(mongoose.models).sort()).toEqual(
       [
-        'AllocationRun', 'Bundle', 'Donation', 'DonationAttribution', 'Inventory', 'InventoryLedger',
+        'AllocationRun', 'Bundle', 'Dispute', 'Distribution', 'Donation', 'DonationAttribution', 'Inventory', 'InventoryLedger', 'Review', 'ShelterDocument',
         'NeedRequest', 'Notification', 'Offer', 'OfferMessage', 'OfferPhoto', 'Shelter', 'Tracking', 'User', 'VerificationLog', 'WeatherCache',
       ].sort(),
     );

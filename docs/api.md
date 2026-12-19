@@ -155,6 +155,26 @@ Privacy: the NGO sees the donor's first name only, never phone or email, and onl
 | ✅ | GET / POST | `/offers/:id/messages` | parties (admin read-only) | `{ text }` ≤ 1000. Read-only once rejected/cancelled/expired. NGO and collector see the donor's first name only |
 | ✅ | GET | `/public/certificates/:no` | public (rate-limited) | `{ certificateNo, issuedAt, donor (initials), ngo: { name, city, verified }, category, condition, quantity }`. No contact details or address |
 
+### Trust: reviews, problem reports, insights (G3)
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| ✅ | POST | `/offers/:id/review` | DONOR (own) | `{ rating: 1–5, comment? ≤ 500 }`. COMPLETED offers only, within 60 days of completion; one per offer (409 `REVIEW_EXISTS`) |
+| ✅ | POST | `/offers/:id/review/reply` | SHELTER owner | `{ text }`, once |
+| ✅ | GET | `/offers/reviews` | ADMIN | `?hidden=true\|false&page=&limit=` |
+| ✅ | POST | `/offers/reviews/:reviewId/hide` · `/unhide` | ADMIN | hide needs `{ reason }`; hidden reviews leave the NGO's public rating |
+| ✅ | POST | `/offers/:id/disputes` | DONOR, SHELTER owner | `{ reason: QUANTITY_MISMATCH\|NOT_COLLECTED\|ITEMS_NOT_AS_DESCRIBED\|MISCONDUCT\|OTHER, description ≥ 10 }`. Not on PENDING/REJECTED offers; one open report per offer (409 `DISPUTE_EXISTS`) |
+| ✅ | GET | `/offers/disputes` | DONOR/SHELTER: own · ADMIN: all | `?status=OPEN\|RESOLVED\|DISMISSED` |
+| ✅ | POST | `/offers/disputes/:disputeId/resolve` | ADMIN | `{ outcome: RESOLVED\|DISMISSED, note, correctedReceivedQty? }`. A correction on a COMPLETED offer runs in one transaction: offer `receivedQty`, need `fulfilledQty` (may reopen the need), shelter stock (clamped at 0), certificate added/removed |
+| ✅ | GET | `/offers/insights` | SHELTER (own) · ADMIN (`?shelterId=`) | `{ offers: { total, byStatus, acceptanceRate, medianHoursToAccept, completed, expired, awaitingDecision }, items: { offered, received, receivedRate }, byCategory, daily (30 days, Asia/Kolkata), rating, disputes: { open, total }, distributions (NGO-reported) }`, all computed from stored records |
+
+### NGO records (G3, shelters module)
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| ✅ | GET / POST | `/shelters/:id/distributions` | GET: ADMIN, SHELTER owner · POST: SHELTER owner | `{ category, quantity, distributedOn (not future, ≤ 90 days ago), beneficiaries?, area?, note? }`. Takes stock off the shelter atomically (409 `INSUFFICIENT_STOCK` with `onHand`). Shown publicly as **NGO-reported** |
+| ✅ | GET / POST | `/shelters/:id/documents` | GET: ADMIN, SHELTER owner · POST: SHELTER owner | `{ kind, filename, file: dataURL }`. PDF/JPEG/PNG checked from the bytes (400 `FILE_INVALID`), ≤ 2 MB, max 6 (409 `LIMIT_REACHED`). Route has its own 3 MB JSON limit |
+| ✅ | GET / DELETE | `/shelters/:id/documents/:docId` | GET: ADMIN, owner (file bytes) · DELETE: owner (not once accepted) | |
+| ✅ | POST | `/shelters/:id/documents/:docId/review` | ADMIN | `{ status: ACCEPTED\|REJECTED, note? }` (note required to reject) |
+
 ## Notifications (M4)
 | | Method | Path | Auth |
 |---|---|---|---|

@@ -27,6 +27,11 @@ const EVENTS = Object.freeze({
   OFFER_EXTENDED: 'offer.extended', // { offerId, donorId, ngoUserId, by, windowEndsAt }
   OFFER_ACTION_REQUIRED: 'offer.actionRequired', // { offerId, donorId, ngoUserId, shelterName, category, decisionDueAt }
   OFFER_EXPIRED: 'offer.expired', // { offerId, donorId, ngoUserId, shelterName, category }
+  REVIEW_CREATED: 'review.created', // { reviewId, offerId, ngoUserId, rating }
+  DISPUTE_OPENED: 'dispute.opened', // { disputeId, offerId, role, otherUserId, reason }
+  DISPUTE_RESOLVED: 'dispute.resolved', // { disputeId, offerId, donorId, ngoUserId, outcome, note }
+  DOCUMENT_UPLOADED: 'document.uploaded', // { shelterId, shelterName, kind }
+  DOCUMENT_REVIEWED: 'document.reviewed', // { shelterId, ngoUserId, kind, status, note }
   OFFER_MESSAGE: 'offer.message', // { offerId, fromUserId, recipients: [{ userId, link }], fromLabel }
 });
 

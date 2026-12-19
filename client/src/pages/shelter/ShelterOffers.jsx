@@ -1,7 +1,7 @@
 // Shelter/NGO: review direct offers from donors. Accepting reserves the quantity against the requirement.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, UserPlus, X, XCircle } from 'lucide-react';
+import { AlertOctagon, CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, Reply, UserPlus, X, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
@@ -10,6 +10,7 @@ import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
 import OfferMessages from '../../components/offers/OfferMessages';
 import { CodeModal, CollectorModal, ConfirmModal, ScheduleModal } from '../../components/offers/HandoverModals';
+import { DisputeModal, ReplyModal } from '../../components/offers/TrustModals';
 import { Button, Card, EmptyState, Input, Modal, PageSpinner, useToast } from '../../components/ui';
 import { offersApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
@@ -80,6 +81,8 @@ export default function ShelterOffers() {
     }
     const b = [];
     const open = (kind) => () => setDialog({ kind, offer: o });
+    if (o.review && !o.review.reply) b.push(<Button key="reply" size="sm" variant="outline" icon={Reply} onClick={open('reply')}>Reply to review</Button>);
+    if (!['PENDING', 'REJECTED'].includes(o.status) && o.dispute?.status !== 'OPEN') b.push(<Button key="dispute" size="sm" variant="ghost" icon={AlertOctagon} onClick={open('dispute')}>Report a problem</Button>);
     if (!['REJECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) b.push(<Button key="chat" size="sm" variant="ghost" icon={MessageSquare} onClick={open('chat')}>Messages</Button>);
     if (OFFER_CANCELLABLE_STATUS.includes(o.status)) b.push(<Button key="cancel" size="sm" variant="ghost" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>);
     const inWindow = ['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status);
@@ -109,6 +112,8 @@ export default function ShelterOffers() {
         </>
       )}
       {dialog?.kind === 'chat' && <OfferMessages offer={dialog.offer} title={`Messages with ${dialog.offer.donor?.name || 'the donor'}`} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'reply' && <ReplyModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === 'dispute' && <DisputeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'schedule' && <ScheduleModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'collector' && <CollectorModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'code' && <CodeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}

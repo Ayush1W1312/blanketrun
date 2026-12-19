@@ -26,6 +26,8 @@ import ShelterProfile from './pages/shelter/ShelterProfile';
 import ShelterNeeds from './pages/shelter/ShelterNeeds';
 import IncomingBundles from './pages/shelter/IncomingBundles';
 import ShelterOffers from './pages/shelter/ShelterOffers';
+import ShelterDistributions from './pages/shelter/ShelterDistributions';
+import ShelterInsights from './pages/shelter/ShelterInsights';
 import ShelterHistory from './pages/shelter/ShelterHistory';
 
 import VolunteerDashboard from './pages/volunteer/VolunteerDashboard';
@@ -45,6 +47,7 @@ import AllocationPage from './pages/admin/AllocationPage';
 import BundlesPage from './pages/admin/BundlesPage';
 import MapPage from './pages/admin/MapPage';
 import UsersPage from './pages/admin/UsersPage';
+import TrustPage from './pages/admin/TrustPage';
 
 export default function App() {
   return (
@@ -84,6 +87,8 @@ export default function App() {
           <Route path="needs" element={<ShelterNeeds />} />
           <Route path="bundles" element={<IncomingBundles />} />
           <Route path="offers" element={<ShelterOffers />} />
+          <Route path="distributions" element={<ShelterDistributions />} />
+          <Route path="insights" element={<ShelterInsights />} />
           <Route path="history" element={<ShelterHistory />} />
         </Route>
       </Route>
@@ -111,6 +116,7 @@ export default function App() {
           <Route path="bundles" element={<BundlesPage />} />
           <Route path="map" element={<MapPage />} />
           <Route path="users" element={<UsersPage />} />
+          <Route path="trust" element={<TrustPage />} />
         </Route>
       </Route>
 

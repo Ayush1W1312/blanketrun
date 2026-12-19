@@ -8,6 +8,8 @@
 const mongoose = require('mongoose');
 const Offer = require('./offer.model');
 const OfferPhoto = require('./offerPhoto.model');
+const Review = require('./review.model');
+const Dispute = require('./dispute.model');
 const shelters = require('../shelters');
 const needs = require('../needs');
 const bundles = require('../bundles');
@@ -200,12 +202,33 @@ async function list({ status, page, limit }, user) {
     Offer.countDocuments(filter),
   ]);
   const viewer = user.role === 'ADMIN' ? 'ADMIN' : user.role;
-  return { items: items.map((o) => toView(o, viewer)), meta: p.meta(total) };
+  return { items: await decorate(items.map((o) => toView(o, viewer)), viewer), meta: p.meta(total) };
+}
+
+/** Adds the donor's review and the latest problem report (G3) to offer views. */
+async function decorate(views, viewer) {
+  if (!views.length || viewer === 'VOLUNTEER') return views;
+  const ids = views.map((v) => v._id);
+  const [reviews, disputes] = await Promise.all([
+    Review.find({ offerId: { $in: ids } }).lean(),
+    Dispute.find({ offerId: { $in: ids } }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const rev = new Map(reviews.map((r) => [String(r.offerId), r]));
+  const dis = new Map();
+  for (const d of disputes) if (!dis.has(String(d.offerId))) dis.set(String(d.offerId), d);
+  for (const v of views) {
+    const r = rev.get(String(v._id));
+    v.review = r ? { rating: r.rating, comment: r.comment || null, reply: r.reply || null, hidden: r.hidden, createdAt: r.createdAt } : null;
+    const d = dis.get(String(v._id));
+    v.dispute = d ? { id: String(d._id), status: d.status, reason: d.reason, raisedByRole: d.raisedByRole, resolutionNote: d.resolutionNote || null, createdAt: d.createdAt } : null;
+  }
+  return views;
 }
 
 async function getById(id, user) {
   const { offer, viewer } = await loadFor(id, user);
-  return toView(offer, viewer);
+  const [view] = await decorate([toView(offer, viewer)], viewer);
+  return view;
 }
 
 async function getPhoto(id, photoId, user) {

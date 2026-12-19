@@ -10,6 +10,7 @@ import ErrorState from '../../components/ErrorState';
 import { Badge, Button, Card, EmptyState, Select, Spinner, cn } from '../../components/ui';
 import { discoverApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
+import Stars from '../../components/offers/Stars';
 import {
   AVAILABILITY_LABEL, CATEGORY_LABEL, CATEGORY_OPTIONS, CONDITION_OPTIONS, DEFAULT_MAP_CENTER, RADIUS_OPTIONS,
 } from '../../lib/constants';
@@ -39,6 +40,7 @@ function NgoCard({ ngo, origin, filtered }) {
             {ngo.city || ngo.address}
             {ngo.distanceKm != null && <span> · {ngo.distanceKm} km away (straight line)</span>}
           </p>
+          {ngo.rating?.count > 0 && <div className="mt-1"><Stars value={ngo.rating.average} count={ngo.rating.count} size="h-3.5 w-3.5" /></div>}
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Badge tone="success"><ShieldCheck className="mr-1 h-3 w-3" aria-hidden />Verified</Badge>

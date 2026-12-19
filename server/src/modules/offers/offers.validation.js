@@ -1,6 +1,6 @@
 'use strict';
 const { z } = require('zod');
-const { CATEGORIES, CONDITIONS, OFFER_STATUS } = require('../../shared/utils/constants');
+const { CATEGORIES, CONDITIONS, OFFER_STATUS, DISPUTE_REASONS, DISPUTE_STATUS } = require('../../shared/utils/constants');
 const { objectId } = require('../../shared/middleware/validate');
 const { paginationQuery } = require('../../shared/utils/response');
 
@@ -79,7 +79,21 @@ const messageBody = z.object({ text: z.string().trim().min(1, 'Type a message').
 const certificateParams = z.object({ no: z.string().regex(/^BR-[0-9A-F]{10}$/, 'Not a certificate number') });
 const emptyBody = z.object({}).strict();
 
+// ---- G3: trust
+const reviewBody = z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).optional() }).strict();
+const replyBody = z.object({ text: z.string().trim().min(2).max(500) }).strict();
+const reviewParams = z.object({ reviewId: objectId });
+const reviewListQuery = paginationQuery.extend({ hidden: z.enum(['true', 'false']).optional() });
+const disputeBody = z.object({ reason: z.enum(DISPUTE_REASONS), description: z.string().trim().min(10, 'Describe what went wrong (at least 10 characters)').max(1000) }).strict();
+const disputeParams = z.object({ disputeId: objectId });
+const disputeListQuery = paginationQuery.extend({ status: z.enum(DISPUTE_STATUS).optional() });
+const resolveBody = z
+  .object({ outcome: z.enum(['RESOLVED', 'DISMISSED']), note: z.string().trim().min(5, 'Explain the decision').max(500), correctedReceivedQty: z.number().int().min(0).max(10000).optional() })
+  .strict();
+const insightsQuery = z.object({ shelterId: objectId.optional() }).strict();
+
 module.exports = {
+  reviewBody, replyBody, reviewParams, reviewListQuery, disputeBody, disputeParams, disputeListQuery, resolveBody, insightsQuery, reasonBodyOnly: reasonBody,
   createBody, reasonBody, acceptBody, listQuery, photoParams, discoverQuery,
   slotBody, collectorBody, codeBody, confirmBody, decisionBody, messageBody, certificateParams, emptyBody,
 };

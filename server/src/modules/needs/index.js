@@ -19,4 +19,6 @@ module.exports = {
   getNeedById: service.getNeedById,
   /** (needId, delta, { session, expect }) => reservedQty += delta for accepted direct offers; 409 on a concurrent change */
   adjustReserved: service.adjustReserved,
+  /** (needId, delta, { session, actorId, note }) => admin correction of fulfilledQty (may be negative) */
+  adjustFulfilled: service.adjustFulfilled,
 };
