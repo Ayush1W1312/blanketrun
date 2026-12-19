@@ -36,10 +36,10 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/register?role=DONOR" className="inline-flex items-center gap-2 rounded-lg bg-ember-500 px-5 py-3 font-medium text-white hover:bg-ember-600">
-                Donate now <ArrowRight className="h-4 w-4" aria-hidden />
+                Continue as Donor <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
               <Link to="/register?role=SHELTER" className="rounded-lg border border-white/20 px-5 py-3 font-medium text-white hover:bg-white/10">
-                Register a shelter
+                Continue as NGO / shelter
               </Link>
               <Link to="/register?role=VOLUNTEER" className="rounded-lg px-5 py-3 font-medium text-ice-200 hover:text-white">
                 Volunteer to deliver

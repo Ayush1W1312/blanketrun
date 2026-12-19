@@ -13,4 +13,10 @@ module.exports = {
   parseNeedMessage: service.parseNeedMessage,
   /** () => active needs summed per shelter: [{ shelterId, needed, fulfilled, count }] */
   summarizeActiveByShelter: service.summarizeActiveByShelter,
+  /** (shelterIds) => active needs of those shelters, lean (direct-donation discovery) */
+  listActiveForShelters: service.listActiveForShelters,
+  /** (id, { session }?) => need (lean) or null */
+  getNeedById: service.getNeedById,
+  /** (needId, delta, { session, expect }) => reservedQty += delta for accepted direct offers; 409 on a concurrent change */
+  adjustReserved: service.adjustReserved,
 };

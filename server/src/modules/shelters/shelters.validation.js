@@ -1,6 +1,6 @@
 'use strict';
 const { z } = require('zod');
-const { URGENCIES, CATEGORIES } = require('../../shared/utils/constants');
+const { URGENCIES, CATEGORIES, DONATION_AVAILABILITY, ORGANIZATION_TYPES } = require('../../shared/utils/constants');
 const { paginationQuery } = require('../../shared/utils/response');
 
 const latLng = z
@@ -22,8 +22,23 @@ const createBody = z
     peopleServed: z.number().int().min(1).max(100000),
     urgency: z.enum(URGENCIES).optional(),
     currentStock: stock.optional(),
+    city: z.string().trim().min(2).max(80).optional(),
+    description: z.string().trim().max(1000).optional(),
+    donationAvailability: z.enum(DONATION_AVAILABILITY).optional(),
+    availabilityNote: z.string().trim().max(200).optional(),
+    organization: z
+      .object({
+        registrationNumber: z.string().trim().max(60).optional(),
+        organizationType: z.enum(ORGANIZATION_TYPES).optional(),
+        representativeName: z.string().trim().max(100).optional(),
+        contactEmail: z.string().trim().email().max(254).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
+
+const rejectBody = z.object({ reason: z.string().trim().min(3).max(300) }).strict();
 
 const updateBody = createBody.partial().strict().refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field' });
 
@@ -31,4 +46,4 @@ const listQuery = paginationQuery.extend({
   verified: z.enum(['true', 'false']).optional(),
 });
 
-module.exports = { createBody, updateBody, listQuery, latLng };
+module.exports = { createBody, updateBody, rejectBody, listQuery, latLng };

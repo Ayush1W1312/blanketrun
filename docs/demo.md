@@ -33,6 +33,13 @@ Open four browser windows (or one normal and three private windows), one per rol
 | 2:45 | Admin | **Overview**: stat cards, the 30-day deliveries trend, stock by category, demand per shelter. Press **Show as table** on one chart. | "Every number on this page is a live aggregate. Nothing is hardcoded." |
 | 2:55 | Public | **Transparency** page. | "And the public sees the totals, without any personal data." |
 
+## Extra minute: giving directly to an NGO (if judges ask)
+
+1. Donor 1 → **Find NGOs** → **Near me** (allow location) → Shelter A → **View NGO**: verification scope, requirements with received / on the way / still needed. Say: "Only verified NGOs, and only what they actually still need."
+2. **Offer items** on the blanket requirement → quantity 6, add a photo, area + address, tick the consent → **Send offer**.
+3. Shelter A → **Donation offers**: only the area is visible → **Accept**. Now the exact address appears and 6 blankets are reserved. Say: "Allocation now counts these as on the way, so the warehouse won't send them twice."
+4. Back up plan: **Decline** with a reason instead; the donor sees the reason.
+
 ## If something goes wrong
 
 - **Camera will not open on the phone:** cameras need HTTPS or localhost. Use **Copy text** on the admin QR modal and paste it on the volunteer page.

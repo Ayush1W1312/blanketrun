@@ -7,13 +7,13 @@ import ErrorState from '../../components/ErrorState';
 import { Badge, Button, Card, EmptyState, Input, Modal, PageSpinner, Select, Table, useToast } from '../../components/ui';
 import { needsApi } from '../../api/needs';
 import useAsync from '../../lib/useAsync';
-import { CATEGORY_LABEL, CATEGORY_OPTIONS, URGENCY_OPTIONS, fmtDate } from '../../lib/constants';
+import { CATEGORY_LABEL, CATEGORY_OPTIONS, CONDITION_OPTIONS, UNIT_OPTIONS, URGENCY_OPTIONS, fmtDate } from '../../lib/constants';
 import useMyShelter from './useMyShelter';
 
 /** Creates the need, or updates the open one for that category (one active need per category). */
-async function saveNeed(activeByCat, { category, quantityNeeded, urgency, note, source, rawMessage }) {
+async function saveNeed(activeByCat, { category, quantityNeeded, urgency, note, source, rawMessage, offerSettings }) {
   const existing = activeByCat[category];
-  const extra = {};
+  const extra = { ...(offerSettings || {}) };
   if (note) extra.note = note;
   if (source) extra.source = source;
   if (rawMessage) extra.rawMessage = rawMessage;
@@ -120,7 +120,15 @@ function NeedForm({ open, onClose, need, activeByCat, onSaved }) {
     quantityNeeded: need ? String(need.quantityNeeded) : '',
     urgency: need?.urgency || 'MEDIUM',
     note: need?.note || '',
+    acceptingOffers: need ? need.acceptingOffers !== false : true,
+    acceptedConditions: need?.acceptedConditions?.length ? need.acceptedConditions : ['NEW', 'GOOD', 'USABLE'],
+    unit: need?.unit || 'pieces',
+    minOfferQty: String(need?.minOfferQty || 1),
+    maxPickupKm: need?.maxPickupKm ? String(need.maxPickupKm) : '',
+    deadline: need?.deadline ? new Date(need.deadline).toISOString().slice(0, 10) : '',
+    dropOffAllowed: Boolean(need?.dropOffAllowed),
   }));
+  const toggleCondition = (c) => setForm((f) => ({ ...f, acceptedConditions: f.acceptedConditions.includes(c) ? f.acceptedConditions.filter((x) => x !== c) : [...f.acceptedConditions, c] }));
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -130,9 +138,24 @@ function NeedForm({ open, onClose, need, activeByCat, onSaved }) {
       toast.error('Quantity must be at least 1');
       return;
     }
+    const minQ = Number(form.minOfferQty);
+    const maxKm = form.maxPickupKm === '' ? null : Number(form.maxPickupKm);
+    if (!form.acceptedConditions.length) return toast.error('Pick at least one accepted condition');
+    if (!Number.isInteger(minQ) || minQ < 1) return toast.error('Minimum per offer must be at least 1');
+    if (maxKm !== null && (!(maxKm >= 1) || maxKm > 500)) return toast.error('Pickup distance must be between 1 and 500 km');
+    if (form.deadline && new Date(`${form.deadline}T23:59:59`) < new Date()) return toast.error('Deadline must be today or later');
+    const offerSettings = {
+      acceptingOffers: form.acceptingOffers,
+      acceptedConditions: form.acceptedConditions,
+      unit: form.unit,
+      minOfferQty: minQ,
+      maxPickupKm: maxKm,
+      dropOffAllowed: form.dropOffAllowed,
+      deadline: form.deadline ? new Date(`${form.deadline}T23:59:59`).toISOString() : null,
+    };
     setSaving(true);
     try {
-      await saveNeed(activeByCat, { category: form.category, quantityNeeded: q, urgency: form.urgency, note: form.note.trim() || undefined, source: 'FORM' });
+      await saveNeed(activeByCat, { category: form.category, quantityNeeded: q, urgency: form.urgency, note: form.note.trim() || undefined, source: 'FORM', offerSettings });
       toast.success(need || activeByCat[form.category] ? 'Need updated' : 'Need posted');
       onSaved();
       onClose();
@@ -150,7 +173,38 @@ function NeedForm({ open, onClose, need, activeByCat, onSaved }) {
         {!need && activeByCat[form.category] && <p className="text-xs text-amber-700">You already have an open {CATEGORY_LABEL[form.category].toLowerCase()} need; saving will update it.</p>}
         <Input label="Total quantity needed" type="number" min={1} value={form.quantityNeeded} onChange={set('quantityNeeded')} hint={need ? `${need.fulfilledQty} already received` : undefined} required />
         <Select label="Urgency" options={URGENCY_OPTIONS} value={form.urgency} onChange={set('urgency')} />
-        <Input label="Note (optional)" value={form.note} onChange={set('note')} placeholder="e.g. many children, temperatures dropping" />
+        <Input label="Note (optional)" value={form.note} onChange={set('note')} placeholder="e.g. many children, temperatures dropping" hint="Donors see this on your profile." />
+        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-navy-900">Direct offers from donors</legend>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={form.acceptingOffers} onChange={(e) => setForm((f) => ({ ...f, acceptingOffers: e.target.checked }))} />
+            Open for direct offers
+          </label>
+          {form.acceptingOffers && (
+            <>
+              <div>
+                <p className="text-sm font-medium text-slate-700">Accepted condition</p>
+                <div className="mt-1 flex gap-4">
+                  {CONDITION_OPTIONS.map((c) => (
+                    <label key={c.value} className="flex items-center gap-1.5 text-sm text-slate-700">
+                      <input type="checkbox" checked={form.acceptedConditions.includes(c.value)} onChange={() => toggleCondition(c.value)} />{c.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Select label="Unit" options={UNIT_OPTIONS} value={form.unit} onChange={set('unit')} />
+                <Input label="Needed by (optional)" type="date" value={form.deadline} onChange={set('deadline')} />
+                <Input label="Minimum per offer" type="number" min={1} value={form.minOfferQty} onChange={set('minOfferQty')} hint="Smaller offers are flagged, not blocked." />
+                <Input label="Max pickup distance, km (optional)" type="number" min={1} max={500} value={form.maxPickupKm} onChange={set('maxPickupKm')} hint="Farther offers are flagged." />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={form.dropOffAllowed} onChange={(e) => setForm((f) => ({ ...f, dropOffAllowed: e.target.checked }))} />
+                Donors may drop items off at our address
+              </label>
+            </>
+          )}
+        </fieldset>
       </div>
     </Modal>
   );
@@ -185,6 +239,8 @@ export default function ShelterNeeds() {
     { key: 'category', header: 'Item', render: (n) => CATEGORY_LABEL[n.category] },
     { key: 'qty', header: 'Needed', render: (n) => n.quantityNeeded },
     { key: 'got', header: 'Received', render: (n) => n.fulfilledQty },
+    { key: 'reserved', header: 'Reserved (offers)', render: (n) => n.reservedQty || 0 },
+    { key: 'offers', header: 'Direct offers', render: (n) => (n.acceptingOffers === false ? <span className="text-xs text-slate-500">closed</span> : <span className="text-xs text-emerald-700">open{n.deadline ? ` until ${fmtDate(n.deadline)}` : ''}</span>) },
     { key: 'urgency', header: 'Urgency', render: (n) => <Badge status={n.urgency} /> },
     { key: 'status', header: 'Status', render: (n) => <Badge status={n.status} /> },
     { key: 'src', header: 'Source', render: (n) => (n.source === 'MESSAGE' ? <span title={n.rawMessage} className="inline-flex items-center gap-1 text-xs text-slate-500"><MessageSquareText className="h-3.5 w-3.5" /> message</span> : <span className="text-xs text-slate-500">form</span>) },

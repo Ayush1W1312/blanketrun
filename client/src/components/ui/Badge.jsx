@@ -30,6 +30,18 @@ export const STATUS_TONE = {
   PICKED_UP: 'warning',
   CONFIRMED: 'success',
   CANCELLED: 'neutral',
+  // direct offers
+  ACCEPTED: 'success',
+  PICKUP_SCHEDULED: 'info',
+  COLLECTOR_ASSIGNED: 'accent',
+  COLLECTED: 'warning',
+  COMPLETED: 'success',
+  ACTION_REQUIRED: 'danger',
+  EXPIRED: 'neutral',
+  // NGO availability
+  ACCEPTING: 'success',
+  PAUSED: 'warning',
+  NOT_ACCEPTING: 'neutral',
   // urgency / priority
   LOW: 'neutral',
   MEDIUM: 'info',

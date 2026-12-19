@@ -21,7 +21,7 @@ function Recenter({ value }) {
 }
 
 /** Click the map to drop a pin. value: { lat, lng } | null */
-export default function LocationPicker({ value, onChange, height = 280 }) {
+export default function LocationPicker({ value, onChange, height = 280, emptyHint = 'Click the map to place your shelter' }) {
   const center = value || DEFAULT_MAP_CENTER;
 
   const useMyLocation = () => {
@@ -42,7 +42,7 @@ export default function LocationPicker({ value, onChange, height = 280 }) {
         </MapContainer>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>{value ? `Pin: ${value.lat}, ${value.lng}` : 'Click the map to place your shelter'}</span>
+        <span>{value ? `Pin: ${value.lat}, ${value.lng}` : emptyHint}</span>
         <button type="button" onClick={useMyLocation} className="font-medium text-ember-600 hover:text-ember-700">Use my current location</button>
       </div>
     </div>

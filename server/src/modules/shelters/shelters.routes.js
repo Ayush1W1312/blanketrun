@@ -15,5 +15,6 @@ router.get('/', validate({ query: v.listQuery }), asyncHandler(controller.list))
 router.get('/:id', requireRole('ADMIN', 'SHELTER'), validate({ params: idParams }), asyncHandler(controller.get));
 router.patch('/:id', requireRole('ADMIN', 'SHELTER'), validate({ params: idParams, body: v.updateBody }), asyncHandler(controller.update));
 router.post('/:id/verify', requireRole('ADMIN'), validate({ params: idParams }), asyncHandler(controller.verify));
+router.post('/:id/reject', requireRole('ADMIN'), validate({ params: idParams, body: v.rejectBody }), asyncHandler(controller.reject));
 
 module.exports = router;

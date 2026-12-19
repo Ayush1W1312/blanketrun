@@ -22,6 +22,15 @@ const WEATHER_SOURCES = Object.freeze(['open-meteo', 'off', 'unavailable']);
 const BUNDLE_STATUS = Object.freeze(['RESERVED', 'ASSIGNED', 'PICKED_UP', 'CONFIRMED', 'CANCELLED']);
 const BUNDLE_PENDING_STATUS = Object.freeze(['RESERVED', 'ASSIGNED', 'PICKED_UP']);
 // A volunteer is on the way: the only states in which live location is shared.
+// Direct donations (donor -> NGO, GiveLoop flow).
+const OFFER_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'COLLECTED', 'COMPLETED', 'ACTION_REQUIRED', 'REJECTED', 'CANCELLED', 'EXPIRED']);
+// Not finished yet: blocks a second offer from the same donor for the same requirement.
+const OFFER_OPEN_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'COLLECTED', 'ACTION_REQUIRED']);
+// Can still be cancelled (nothing has been handed over yet).
+const OFFER_CANCELLABLE_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'ACTION_REQUIRED']);
+const DONATION_AVAILABILITY = Object.freeze(['ACCEPTING', 'PAUSED', 'NOT_ACCEPTING']);
+const ORGANIZATION_TYPES = Object.freeze(['NGO', 'TRUST', 'SOCIETY', 'SECTION_8_COMPANY', 'SHELTER_HOME', 'OTHER']);
+const REQUIREMENT_UNITS = Object.freeze(['pieces', 'pairs', 'sets']);
 const BUNDLE_IN_TRANSIT_STATUS = Object.freeze(['ASSIGNED', 'PICKED_UP']);
 const VERIFICATION_TYPES = Object.freeze(['PICKUP', 'DELIVERY']);
 
@@ -43,5 +52,11 @@ module.exports = {
   BUNDLE_STATUS,
   BUNDLE_PENDING_STATUS,
   BUNDLE_IN_TRANSIT_STATUS,
+  OFFER_STATUS,
+  OFFER_OPEN_STATUS,
+  OFFER_CANCELLABLE_STATUS,
+  DONATION_AVAILABILITY,
+  ORGANIZATION_TYPES,
+  REQUIREMENT_UNITS,
   VERIFICATION_TYPES,
 };

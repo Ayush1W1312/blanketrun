@@ -101,7 +101,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 121 tests covering:
+The suite has 130 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -120,6 +120,7 @@ The suite has 121 tests covering:
 - Seed consistency: ledger sums equal inventory, history bundles fully attributed, the worked example still holds
 - Analytics: admin-only routes, overview/demand/trend numbers checked against the seed, public impact has no personal data
 - Live tracking: off by default, start/stop, strict updates (no posting for another volunteer), donor/shelter/volunteer/admin visibility, unrelated users see nothing, confirm/cancel/unassign end visibility, stale shown as stale, delivery works without sharing, SSE snapshots
+- Direct offers to NGOs: profile/availability/admin reject, radius and city discovery (verified only, matching ranks first), offer rules (availability, open requirement, condition, deadline, drop-off, consent, one open offer, photo bytes), privacy before/after acceptance, accept reserves and feeds allocation, reject/cancel reasons, concurrent accepts, needs saved before the feature
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
 ## Demo
@@ -141,6 +142,8 @@ The suite has 121 tests covering:
 14. Admin: **Overview** shows live stat cards and charts (deliveries per day, stock by category, demand per shelter); each chart has **Show as table**. Public: **Home** and **Transparency** show live impact totals.
 15. Volunteer with a claimed task: **Dashboard** → **Start sharing location** (the browser asks for permission). The shelter's and the donor's dashboards show the volunteer live on a map; **Admin → Map** shows all live volunteers. **Stop sharing** or a confirmed delivery removes it everywhere.
 
+16. Donor: **Find NGOs** → Near me (browser location) or By city → open an NGO → **Offer items** (photos, pickup area/address with consent, or drop-off) → **My offers**. Shelter: **Donation offers** → see area only → **Accept** (reserves the quantity; exact address appears) or **Decline** with a reason. Shelter: **Needs** → Edit → "Direct offers from donors" settings; **Shelter profile** → availability and organisation details. Admin: **Shelters** → Verify or Decline with a reason.
+
 The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
 
 The seed also creates 9 completed deliveries spread over the last 4 weeks (with matching ledger rows), so the charts have real history. Analytics groups days in `ANALYTICS_TZ` (default `Asia/Kolkata`).
@@ -155,12 +158,16 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 | 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | ✅ |
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | ✅ |
 | 6 | Live volunteer tracking with role-based visibility (SSE, polling fallback) | ✅ |
+| G1 | Direct offers to NGOs: NGO profile and availability, discovery by radius/city, offers with photos, accept/decline/cancel, reservation against requirements | ✅ |
+| G2 | Collection window + one extension, pickup slot, messages, collector, donor OTP, NGO quantity confirmation, certificate | planned |
+| G3 | Reviews, NGO-reported distribution records, NGO analytics, admin documents and disputes | planned |
 
 ## Known limitations
 
 - Phone cameras can only scan QR codes over HTTPS or on localhost. On a plain-HTTP LAN address, use the "paste code" box on the scan page (admin copies the code text from the QR dialog).
 - Notifications are in-app only (bell, polled every 15 s). No SMS/email (no paid services).
 - Single collection centre.
+- Direct offers (G1) stop at acceptance: scheduling, collector assignment and hand-over confirmation arrive in G2. An accepted offer's 3-day window is shown but not yet enforced by a job.
 - Live tracking draws straight lines, not road routes (no free keyless routing API is reliable enough). Volunteers get an OpenStreetMap directions link instead.
 - Browsers only give GPS on HTTPS or localhost, the same as the camera. The stream hub is in-process, so it assumes one API instance.
 

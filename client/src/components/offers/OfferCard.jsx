@@ -1,0 +1,78 @@
+// One direct offer, as the donor or the NGO sees it. Actions are passed in by the page.
+import { AlertTriangle, CalendarClock, ChevronDown, Lock, MapPin, Package } from 'lucide-react';
+import { Badge } from '../ui';
+import OfferPhotos from './OfferPhotos';
+import { CATEGORY_LABEL, CONDITION_LABEL, OFFER_STATUS_LABEL, fmtDate, fmtDateTime } from '../../lib/constants';
+
+export default function OfferCard({ offer, viewer, actions }) {
+  const need = offer.needRequestId || {};
+  const shelter = offer.shelterId || {};
+  const unit = need.unit || 'pieces';
+  const reason = offer.status === 'REJECTED' ? offer.decisionReason : offer.status === 'CANCELLED' ? offer.cancelReason : null;
+  return (
+    <li className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold text-navy-900">
+            {offer.quantity} {unit} of {CATEGORY_LABEL[offer.category].toLowerCase()} · {CONDITION_LABEL[offer.condition].toLowerCase()}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {viewer === 'SHELTER' ? `From ${offer.donor?.name || 'a donor'}` : `To ${shelter.name || 'NGO'}`} · sent {fmtDate(offer.createdAt)}
+          </p>
+        </div>
+        <Badge status={offer.status}>{OFFER_STATUS_LABEL[offer.status]}</Badge>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+        {offer.dropOff ? (
+          <span className="inline-flex items-center gap-1"><Package className="h-3.5 w-3.5" aria-hidden />Donor will drop off</span>
+        ) : (
+          <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden />Pickup: {offer.pickupArea}{offer.distanceKm != null && ` · ${offer.distanceKm} km from the NGO`}</span>
+        )}
+        {offer.reservedQty > 0 && <span>Reserved against the requirement: <strong>{offer.reservedQty}</strong></span>}
+        {offer.windowEndsAt && offer.status !== 'CANCELLED' && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden />Collect by {fmtDateTime(offer.windowEndsAt)}</span>}
+      </div>
+
+      {viewer === 'SHELTER' && (offer.flags?.belowMinimum || offer.flags?.outsideRadius) && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {offer.flags.belowMinimum && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"><AlertTriangle className="h-3 w-3" aria-hidden />Below your minimum</span>}
+          {offer.flags.outsideRadius && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"><AlertTriangle className="h-3 w-3" aria-hidden />Outside your pickup distance</span>}
+        </div>
+      )}
+
+      {reason && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"><strong>Reason:</strong> {reason}</p>}
+
+      <details className="group mt-3">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-ember-600">
+          Details <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3 space-y-3 text-sm">
+          {offer.description && <p className="whitespace-pre-line text-slate-700">{offer.description}</p>}
+          <OfferPhotos offer={offer} />
+          {!offer.dropOff && (
+            offer.pickupAddress ? (
+              <p className="text-slate-700"><strong>Pickup address:</strong> {offer.pickupAddress}{offer.pickupPoint && <span className="text-xs text-slate-500"> ({offer.pickupPoint.lat}, {offer.pickupPoint.lng})</span>}</p>
+            ) : viewer === 'SHELTER' ? (
+              <p className="flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3.5 w-3.5" aria-hidden />Exact address is shared after you accept.</p>
+            ) : null
+          )}
+          {offer.preferredSlots?.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-slate-600">Donor's preferred times</p>
+              <ul className="mt-1 text-xs text-slate-600">{offer.preferredSlots.map((s) => <li key={s.from}>{fmtDateTime(s.from)} – {fmtDateTime(s.to)}</li>)}</ul>
+            </div>
+          )}
+          {offer.statusHistory?.length > 0 && (
+            <ol className="space-y-1 border-l-2 border-slate-100 pl-3 text-xs text-slate-600">
+              {offer.statusHistory.map((h, i) => (
+                <li key={i}><span className="font-medium text-navy-900">{OFFER_STATUS_LABEL[h.status]}</span> · {fmtDateTime(h.at)}{h.note ? ` · ${h.note}` : ''}</li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </details>
+
+      {actions && <div className="mt-3 flex flex-wrap justify-end gap-2">{actions}</div>}
+    </li>
+  );
+}

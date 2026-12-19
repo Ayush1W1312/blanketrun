@@ -1,6 +1,6 @@
 'use strict';
 const mongoose = require('mongoose');
-const { CATEGORIES, URGENCIES, NEED_STATUS, NEED_SOURCE } = require('../../shared/utils/constants');
+const { CATEGORIES, CONDITIONS, URGENCIES, NEED_STATUS, NEED_SOURCE, REQUIREMENT_UNITS } = require('../../shared/utils/constants');
 const { statusHistorySchema, hideFields, intMin } = require('../../shared/utils/schemas');
 
 const needHistorySchema = statusHistorySchema(NEED_STATUS);
@@ -18,6 +18,16 @@ const needRequestSchema = new mongoose.Schema(
     rawMessage: { type: String, maxlength: 1000 },
     status: { type: String, enum: NEED_STATUS, default: 'OPEN', index: true },
     fulfilledQty: { type: Number, default: 0, min: 0, validate: Number.isInteger },
+    // Direct donations (donor offers straight to this shelter/NGO)
+    acceptingOffers: { type: Boolean, default: true },
+    acceptedConditions: { type: [{ type: String, enum: CONDITIONS }], default: () => [...CONDITIONS] },
+    deadline: { type: Date, default: null },
+    unit: { type: String, enum: REQUIREMENT_UNITS, default: 'pieces' },
+    minOfferQty: { type: Number, default: 1, min: 1, validate: Number.isInteger },
+    maxPickupKm: { type: Number, default: null, min: 1 },
+    dropOffAllowed: { type: Boolean, default: false },
+    // Held for accepted direct offers that have not arrived yet (released on cancel, moved to fulfilledQty on receipt).
+    reservedQty: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     statusHistory: { type: [needHistorySchema], default: [] },
     isSeed: { type: Boolean, default: false },
   },

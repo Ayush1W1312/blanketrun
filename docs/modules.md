@@ -43,6 +43,8 @@ Every module is implemented: inventory, needs, shelters, donations (Phase 2), al
 | `listActiveNeeds(category)` | active needs of verified shelters, with shelter data (lean) |
 | `applyNeedFulfillment(needRequestId, qty, { session, actorId })` | `fulfilledQty += qty`; status becomes `PARTIALLY_FULFILLED` or `FULFILLED`; history entry |
 | `summarizeActiveByShelter()` | active needs grouped by shelter: `[{ shelterId, needed, fulfilled, count }]` (analytics) |
+| `listActiveForShelters(ids)`, `getNeedById(id)` | lean reads with the direct-offer defaults filled in (needs saved before G1 lack those fields) |
+| `adjustReserved(needId, delta, { session, expect })` | `reservedQty += delta`; a positive delta is conditional on the `reservedQty`/`fulfilledQty` the caller read, so racing accepts cannot over-reserve |
 | `parseNeedMessage(text)` | `{ items: [{ category, quantityNeeded, urgency }], confidence, unparsed }`. Rule-based now, swappable for an LLM later |
 
 ### shelters (M1, implemented)
@@ -86,6 +88,9 @@ Every module is implemented: inventory, needs, shelters, donations (Phase 2), al
 ### tracking (implemented)
 Live volunteer location. Uses only `bundles.listActiveDeliveries` and `donations.listIdsByDonor`; bundles never call tracking. `registerSubscribers()` (app.js) deletes a bundle's location on `bundle.confirmed` / `bundle.cancelled` and refreshes open streams on `bundle.claimed` / `bundle.pickedUp`. Unassign has no event, so every read also checks that the bundle is still in transit with the same volunteer. `tracking.stream.js` is an in-process SSE hub: each connection gets snapshots computed with its own user's permissions.
 
+### offers (implemented, GiveLoop G1)
+Direct donor → NGO offers and NGO discovery. Uses `shelters`, `needs` and `bundles.getPendingQtyByShelter` through their `index.js`. Photos live in their own collection (`OfferPhoto`) so offer lists stay small. Exports `{ router, discoverRouter, completedTotals }`. Allocation reads `reservedQty` through `needs.listActiveNeeds`, so accepted offers reduce what allocation sends; offers emit `need.updated` (via needs) to mark drafts stale.
+
 ### analytics (M2, implemented)
 Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `publicImpact` are built only from the functions above. Exports `{ router, publicRouter }`; `publicRouter` serves `/api/public/impact`.
 
@@ -100,6 +105,9 @@ Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `p
 | `bundle.pickedUp` | the shelter |
 | `bundle.confirmed` | the attributed donors, admins |
 | `bundle.cancelled` | the shelter and the volunteer |
+| `offer.created` | the NGO (shelter user) |
+| `offer.accepted` / `offer.rejected` | the donor |
+| `offer.cancelled` | the other party |
 
 ## Events (`shared/events/eventBus.js`)
 
@@ -115,6 +123,7 @@ Emit **after** the transaction commits, never inside it.
 | `bundle.pickedUp` | bundles | `{ bundleId, volunteerId, shelterId }` |
 | `bundle.confirmed` | bundles | `{ bundleId, shelterId, category, quantity, donorIds }` |
 | `bundle.cancelled` | bundles | `{ bundleId, shelterId, volunteerId, category, quantity, reason }` |
+| `offer.created` / `offer.accepted` / `offer.rejected` / `offer.cancelled` | offers | `{ offerId, donorId, ngoUserId, shelterName?, category, quantity?, reservedQty?, reason?, by? }` |
 
 Subscribers: notifications (all events) and allocation (stale detection: `need.updated`, `inventory.changed`, `bundle.*`).
 

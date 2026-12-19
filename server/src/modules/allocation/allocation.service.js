@@ -36,7 +36,8 @@ async function loadInputs(category, { session, withWeather = true } = {}) {
     peopleServed: n.shelter.peopleServed,
     quantityNeeded: n.quantityNeeded,
     fulfilledQty: n.fulfilledQty,
-    pending: pending[String(n.shelterId)] || 0,
+    // Bundles on the way plus quantity reserved for accepted direct offers.
+    pending: (pending[String(n.shelterId)] || 0) + (n.reservedQty || 0),
     urgency: n.urgency,
     lastDeliveryAt: n.shelter.lastDeliveryAt,
     minTempC: weatherInfo.minTemps[String(n.shelterId)] ?? null,

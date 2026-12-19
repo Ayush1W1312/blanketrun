@@ -29,3 +29,42 @@ export const itemsSummary = (items = []) => items.map((i) => `${i.quantity} ${CA
 /** Turns a VALIDATION_ERROR into { field: message }. */
 export const fieldErrors = (err) =>
   err?.code === 'VALIDATION_ERROR' && Array.isArray(err.details) ? Object.fromEntries(err.details.map((d) => [d.path, d.message])) : {};
+
+// Direct offers to NGOs (GiveLoop flow).
+export const OFFER_STATUS_LABEL = {
+  PENDING: 'Waiting for NGO',
+  ACCEPTED: 'Accepted',
+  PICKUP_SCHEDULED: 'Pickup scheduled',
+  COLLECTOR_ASSIGNED: 'Collector assigned',
+  COLLECTED: 'Collected',
+  COMPLETED: 'Completed',
+  ACTION_REQUIRED: 'Action required',
+  REJECTED: 'Declined',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired',
+};
+export const OFFER_OPEN_STATUS = ['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'COLLECTED', 'ACTION_REQUIRED'];
+export const OFFER_CANCELLABLE_STATUS = ['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'ACTION_REQUIRED'];
+
+export const AVAILABILITY_OPTIONS = [
+  { value: 'ACCEPTING', label: 'Accepting donations' },
+  { value: 'PAUSED', label: 'Temporarily paused' },
+  { value: 'NOT_ACCEPTING', label: 'Not accepting' },
+];
+export const AVAILABILITY_LABEL = Object.fromEntries(AVAILABILITY_OPTIONS.map((o) => [o.value, o.label]));
+
+export const ORGANIZATION_TYPE_OPTIONS = [
+  { value: 'NGO', label: 'NGO' },
+  { value: 'TRUST', label: 'Trust' },
+  { value: 'SOCIETY', label: 'Society' },
+  { value: 'SECTION_8_COMPANY', label: 'Section 8 company' },
+  { value: 'SHELTER_HOME', label: 'Shelter home' },
+  { value: 'OTHER', label: 'Other' },
+];
+export const UNIT_OPTIONS = [
+  { value: 'pieces', label: 'Pieces' },
+  { value: 'pairs', label: 'Pairs' },
+  { value: 'sets', label: 'Sets' },
+];
+export const RADIUS_OPTIONS = [5, 10, 25, 50].map((r) => ({ value: String(r), label: `${r} km` }));
+export const CONDITION_LABEL = { NEW: 'New', GOOD: 'Good', USABLE: 'Usable' };

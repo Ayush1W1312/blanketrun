@@ -51,8 +51,9 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 | ✅ | POST | `/shelters` | SHELTER | `{ name, address, location: { lat, lng }, peopleServed, urgency? }`. One per user (409 `SHELTER_EXISTS`). Starts `verified: false`. Links `user.shelterId` |
 | ✅ | GET | `/shelters` | ADMIN: all · others: verified only, limited fields (`_id, name, location, urgency`) | `?verified=&page=&limit=` |
 | ✅ | GET | `/shelters/:id` | ADMIN, owner | full shelter |
-| ✅ | PATCH | `/shelters/:id` | owner, ADMIN | `{ name?, address?, location?, peopleServed?, urgency? }` |
-| ✅ | POST | `/shelters/:id/verify` | ADMIN | sets `verified, verifiedBy, verifiedAt` |
+| ✅ | PATCH | `/shelters/:id` | owner, ADMIN | `{ name?, address?, location?, peopleServed?, urgency?, city?, description?, donationAvailability?: ACCEPTING\|PAUSED\|NOT_ACCEPTING, availabilityNote?, organization?: { registrationNumber?, organizationType?, representativeName?, contactEmail? } }` (the same optional fields are accepted on POST) |
+| ✅ | POST | `/shelters/:id/verify` | ADMIN | sets `verified, verifiedBy, verifiedAt, verificationScope` (what verification covers, shown to donors) |
+| ✅ | POST | `/shelters/:id/reject` | ADMIN | `{ reason }`: declines or withdraws verification; the shelter sees `verificationRejectedReason` |
 
 ## Donations (M1)
 | | Method | Path | Auth | Body / notes |
@@ -75,6 +76,7 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 |---|---|---|---|---|
 | ✅ | POST | `/needs` | SHELTER (shelter must exist) | `{ category, quantityNeeded ≥ 1, urgency, note?, source?: FORM\|MESSAGE, rawMessage? }`. 409 `NEED_EXISTS` if an active need for that category exists (edit it instead). Emits `need.updated` |
 | ✅ | PATCH | `/needs/:id` | SHELTER owner | `{ quantityNeeded?, urgency?, note?, status?: CANCELLED }`. Lowering to ≤ fulfilled marks it FULFILLED. Records old→new in history. 409 `NEED_CLOSED` if fulfilled/cancelled. Emits `need.updated` |
+| | | | | Both POST and PATCH also take the direct-offer settings: `acceptingOffers?, acceptedConditions?: [NEW\|GOOD\|USABLE], deadline?: date\|null, unit?: pieces\|pairs\|sets, minOfferQty?, maxPickupKm?: number\|null, dropOffAllowed?`. `reservedQty` (accepted offers) is read-only |
 | ✅ | GET | `/needs` | ADMIN: all · SHELTER: own | `?status=&category=&page=&limit=` |
 | ✅ | POST | `/needs/parse` | SHELTER | `{ text }` → `{ items: [{ category, quantityNeeded, urgency }], confidence (0–1), unparsed }`. Not saved |
 
@@ -118,6 +120,24 @@ Location sharing is **off by default**; only the volunteer can start it, and onl
 
 `view` = `{ bundleId, code, category, quantity, status, pickup: { name, location }, shelter: { id, name, address (not for donors), location }, volunteer: { name (first name only for donors), sharing: LIVE | STALE | WAITING | OFF, location: { lat, lng, accuracy } | null, lastUpdatedAt }, distanceKm: { toShelter, toPickup } | null, staleAfterSeconds }`.
 `LIVE` = updated within `TRACKING_STALE_SECONDS` (default 90). `STALE` = older; shown as "last seen", never as live. `WAITING` = sharing on, no GPS fix yet. `OFF` = not sharing: no coordinates are returned. Pickup is the collection centre (where the QR is scanned); donor home addresses are never shown. Distances are straight-line, not road distances.
+
+## Direct offers to NGOs (GiveLoop flow, G1)
+A donor gives straight to one verified NGO/shelter against one of its requirements (a need with `acceptingOffers`). An offer is never stock and never goes through allocation. When the NGO accepts, `min(quantity, remaining)` is added to the need's `reservedQty` (remaining = needed − received − already reserved − pending bundles), so allocation counts it as already on the way. A 3-day collection window starts. Nothing ever moves automatically to another NGO.
+
+| | Method | Path | Auth | Body / notes |
+|---|---|---|---|---|
+| ✅ | GET | `/discover/cities` | any role | cities of verified shelters |
+| ✅ | GET | `/discover/ngos` | any role | `?lat=&lng=&radiusKm=5\|10\|25\|50` or `?city=`, plus `category?, condition?`. Verified only. Ranking: matches your item → accepting → has open requirements → urgency → distance. `meta: { total, outsideScope }` |
+| ✅ | GET | `/discover/ngos/:id` | any role | public profile: description, verification scope, requirements (`received, onTheWay, remaining, openForOffers`…), `record` counted by the platform (completed direct donations, items) |
+| ✅ | POST | `/offers` | DONOR | `{ shelterId, needRequestId, quantity, condition, description?, photos?: [dataURL ≤ 800 KB, JPEG/PNG/WebP, max 3], dropOff?, pickupArea, pickupAddress, pickupLocation, shareAddressConsent: true, preferredSlots?: [{ from, to }] (max 3) }`. Pickup fields are required unless `dropOff` (only if the requirement allows it). 409 `NGO_NOT_ACCEPTING`, `REQUIREMENT_CLOSED`, `OFFER_EXISTS` (one open offer per requirement); 400 `CONDITION_NOT_ACCEPTED`, `PHOTO_INVALID` (magic bytes checked). Below the minimum or beyond the pickup distance is **flagged**, not blocked. Route has its own 3 MB JSON limit |
+| ✅ | GET | `/offers` | DONOR: own · SHELTER: to its shelter · ADMIN: all | `?status=A,B&page=&limit=` |
+| ✅ | GET | `/offers/:id` | parties, ADMIN | one offer |
+| ✅ | GET | `/offers/:id/photos/:photoId` | parties, ADMIN | image bytes (`Cache-Control: private`) |
+| ✅ | POST | `/offers/:id/accept` | SHELTER owner | `{ note? }`. PENDING only (409 `INVALID_OFFER_STATE`). Concurrent accepts never over-reserve (409 `CONCURRENT_MODIFICATION`) |
+| ✅ | POST | `/offers/:id/reject` | SHELTER owner | `{ reason }` (required), PENDING only |
+| ✅ | POST | `/offers/:id/cancel` | DONOR, SHELTER owner, ADMIN | `{ reason }`. Releases the reservation. An NGO rejects (not cancels) a pending offer. After hand-over (COLLECTED/COMPLETED) a correction is needed instead |
+
+Privacy: the NGO sees the donor's first name only, never phone or email, and only the pickup **area** until it accepts; the exact address and pin are shared after acceptance and only with the donor's consent. Statuses `PICKUP_SCHEDULED, COLLECTOR_ASSIGNED, COLLECTED, COMPLETED, ACTION_REQUIRED, EXPIRED` exist in the model for G2 (scheduling, collector, OTP, quantity confirmation); no endpoint sets them yet.
 
 ## Notifications (M4)
 | | Method | Path | Auth |

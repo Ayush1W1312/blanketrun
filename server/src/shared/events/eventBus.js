@@ -16,6 +16,10 @@ const EVENTS = Object.freeze({
   BUNDLE_PICKED_UP: 'bundle.pickedUp', // { bundleId, volunteerId, shelterId }
   BUNDLE_CONFIRMED: 'bundle.confirmed', // { bundleId, shelterId, category, quantity, donorIds }
   BUNDLE_CANCELLED: 'bundle.cancelled', // { bundleId, shelterId, volunteerId, category, quantity, reason }
+  OFFER_CREATED: 'offer.created', // { offerId, donorId, shelterId, ngoUserId, category, quantity }
+  OFFER_ACCEPTED: 'offer.accepted', // { offerId, donorId, shelterId, shelterName, category, quantity, reservedQty }
+  OFFER_REJECTED: 'offer.rejected', // { offerId, donorId, shelterName, category, reason }
+  OFFER_CANCELLED: 'offer.cancelled', // { offerId, donorId, ngoUserId, shelterName, category, by, reason }
 });
 
 const bus = new EventEmitter();

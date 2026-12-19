@@ -15,11 +15,16 @@ import DonorDashboard from './pages/donor/DonorDashboard';
 import NewDonation from './pages/donor/NewDonation';
 import MyDonations from './pages/donor/MyDonations';
 import DonationTimeline from './pages/donor/DonationTimeline';
+import FindNgos from './pages/donor/FindNgos';
+import NgoProfile from './pages/donor/NgoProfile';
+import MakeOffer from './pages/donor/MakeOffer';
+import MyOffers from './pages/donor/MyOffers';
 
 import ShelterDashboard from './pages/shelter/ShelterDashboard';
 import ShelterProfile from './pages/shelter/ShelterProfile';
 import ShelterNeeds from './pages/shelter/ShelterNeeds';
 import IncomingBundles from './pages/shelter/IncomingBundles';
+import ShelterOffers from './pages/shelter/ShelterOffers';
 import ShelterHistory from './pages/shelter/ShelterHistory';
 
 import VolunteerDashboard from './pages/volunteer/VolunteerDashboard';
@@ -61,6 +66,10 @@ export default function App() {
           <Route path="donate" element={<NewDonation />} />
           <Route path="donations" element={<MyDonations />} />
           <Route path="donations/:id" element={<DonationTimeline />} />
+          <Route path="ngos" element={<FindNgos />} />
+          <Route path="ngos/:id" element={<NgoProfile />} />
+          <Route path="ngos/:id/offer/:needId" element={<MakeOffer />} />
+          <Route path="offers" element={<MyOffers />} />
         </Route>
       </Route>
 
@@ -70,6 +79,7 @@ export default function App() {
           <Route path="profile" element={<ShelterProfile />} />
           <Route path="needs" element={<ShelterNeeds />} />
           <Route path="bundles" element={<IncomingBundles />} />
+          <Route path="offers" element={<ShelterOffers />} />
           <Route path="history" element={<ShelterHistory />} />
         </Route>
       </Route>

@@ -21,6 +21,7 @@ const bundlesModule = require('./modules/bundles');
 const notificationsModule = require('./modules/notifications');
 const analyticsModule = require('./modules/analytics');
 const trackingModule = require('./modules/tracking');
+const offersModule = require('./modules/offers');
 
 const app = express();
 
@@ -34,6 +35,8 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
+// Offers carry up to 3 resized photos; every other route keeps the 100 kB limit.
+app.use('/api/offers', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '100kb' }));
 if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
@@ -52,6 +55,8 @@ app.use('/api/notifications', notificationsModule.router);
 app.use('/api/analytics', analyticsModule.router);
 app.use('/api/public', analyticsModule.publicRouter);
 app.use('/api/tracking', trackingModule.router);
+app.use('/api/offers', offersModule.router);
+app.use('/api/discover', offersModule.discoverRouter);
 
 allocationModule.registerSubscribers();
 notificationsModule.registerSubscribers();

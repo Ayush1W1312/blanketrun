@@ -23,4 +23,8 @@ async function verify(req, res) {
   ok(res, await service.verify(req.params.id, req.user.id));
 }
 
-module.exports = { create, list, get, update, verify };
+async function reject(req, res) {
+  ok(res, await service.reject(req.params.id, req.body, req.user.id));
+}
+
+module.exports = { create, list, get, update, verify, reject };

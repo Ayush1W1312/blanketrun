@@ -115,6 +115,41 @@ function registerSubscribers() {
     await notify([s.userId], { ...msg, link: '/shelter/bundles' });
     await notify([p.volunteerId], { ...msg, link: '/volunteer/my-tasks' });
   });
+
+  // Direct donations (donor -> NGO)
+  eventBus.on(EVENTS.OFFER_CREATED, async (p) => {
+    await notify([p.ngoUserId], {
+      type: EVENTS.OFFER_CREATED,
+      title: 'New donation offer',
+      message: `A donor offers ${p.quantity} ${LABEL[p.category]}. Review it and accept or decline.`,
+      link: '/shelter/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_ACCEPTED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_ACCEPTED,
+      title: 'Your offer was accepted',
+      message: `${p.shelterName} accepted your ${p.quantity} ${LABEL[p.category]}. Pickup will be arranged within 3 days.`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_REJECTED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_REJECTED,
+      title: 'Offer not accepted',
+      message: `${p.shelterName} could not accept your ${LABEL[p.category]}: ${p.reason}`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_CANCELLED, async (p) => {
+    const toDonor = p.by !== 'DONOR';
+    await notify([toDonor ? p.donorId : p.ngoUserId], {
+      type: EVENTS.OFFER_CANCELLED,
+      title: 'Donation offer cancelled',
+      message: toDonor ? `${p.shelterName} cancelled your ${LABEL[p.category]} offer: ${p.reason}` : `A donor cancelled their ${LABEL[p.category]} offer: ${p.reason}`,
+      link: toDonor ? '/donor/offers' : '/shelter/offers',
+    });
+  });
 }
 
 module.exports = { registerSubscribers };

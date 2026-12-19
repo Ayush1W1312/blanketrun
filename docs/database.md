@@ -68,6 +68,8 @@ Append-only audit trail. Update/delete hooks throw.
 | source | `FORM` / `MESSAGE` (+ `rawMessage`) |
 | status | `OPEN`, `PARTIALLY_FULFILLED`, `FULFILLED`, `CANCELLED` |
 | fulfilledQty | int ≥ 0 |
+| reservedQty | int ≥ 0: quantity held by accepted direct offers (counted as "on the way" by allocation) |
+| acceptingOffers, acceptedConditions, deadline, unit, minOfferQty, maxPickupKm, dropOffAllowed | direct-offer settings (defaults: open, all conditions, no deadline, pieces, 1, no limit, no drop-off) |
 | statusHistory | also records `oldQty`, `newQty`, `urgency` on edits |
 
 **Partial unique index** `{ shelterId, category }` where status ∈ {OPEN, PARTIALLY_FULFILLED}: at most one active need per shelter per category. Also `{ category, status }`.
@@ -97,6 +99,15 @@ Indexes: `code`, `status`, `volunteerId`, `shelterId`, `{ status, volunteerId }`
 
 ## trackings (module: tracking)
 Latest shared position only, one row per `{ volunteerId, bundleId }` (unique index). `sharingEnabled`, `location` (GeoJSON Point, 2dsphere index), `latitude`, `longitude`, `accuracy` (metres), `lastUpdatedAt`. No GPS history: each update overwrites the row; stop clears the coordinates; confirm/cancel delete the rows; a TTL index on `updatedAt` removes anything untouched for 24 h.
+
+## offers (module: offers)
+`donorId`, `shelterId`, `needRequestId`, `category`, `quantity`, `condition`, `description`, `photos` (ids), `dropOff`, `pickupArea` (shown before acceptance), `pickupAddress` + `pickupLocation` (Point; shared after acceptance with consent), `shareAddressConsent`, `preferredSlots`, `distanceKm`, `flags { belowMinimum, outsideRadius }`, `status`, `reservedQty`, `decisionReason`, `cancelReason`, `cancelledBy`, `acceptedAt`, `windowEndsAt`, `statusHistory` (with role). **Partial unique index** `{ donorId, needRequestId }` while the offer is open: one open offer per donor per requirement. Also `{ shelterId, status, createdAt }`.
+
+## offerphotos (module: offers)
+`offerId`, `mime`, `size`, `data` (Buffer, hidden by default). Max 3 per offer, ≤ 800 KB each, type checked from the bytes.
+
+## shelters: G1 fields
+`city`, `description`, `donationAvailability` (`ACCEPTING` / `PAUSED` / `NOT_ACCEPTING`), `availabilityNote`, `organization { registrationNumber, organizationType, representativeName, contactEmail }` (admin-only), `verificationScope`, `verificationRejectedReason`.
 
 ## notifications (module: notifications)
 `userId`, `type`, `title`, `message`, `link`, `read`, `createdAt`. Compound index `{ userId: 1, read: 1, createdAt: -1 }`.

@@ -1,8 +1,19 @@
 'use strict';
 const { z } = require('zod');
-const { CATEGORIES, URGENCIES, NEED_STATUS } = require('../../shared/utils/constants');
+const { CATEGORIES, CONDITIONS, URGENCIES, NEED_STATUS, REQUIREMENT_UNITS } = require('../../shared/utils/constants');
 const { paginationQuery } = require('../../shared/utils/response');
 const { objectId } = require('../../shared/middleware/validate');
+
+// Direct-offer settings shared by create and update.
+const offerSettings = {
+  acceptingOffers: z.boolean().optional(),
+  acceptedConditions: z.array(z.enum(CONDITIONS)).min(1).max(CONDITIONS.length).refine((a) => new Set(a).size === a.length, 'No duplicates').optional(),
+  deadline: z.coerce.date().nullable().optional(),
+  unit: z.enum(REQUIREMENT_UNITS).optional(),
+  minOfferQty: z.number().int().min(1).max(10000).optional(),
+  maxPickupKm: z.number().min(1).max(500).nullable().optional(),
+  dropOffAllowed: z.boolean().optional(),
+};
 
 const createBody = z
   .object({
@@ -12,6 +23,7 @@ const createBody = z
     note: z.string().trim().max(500).optional(),
     source: z.enum(['FORM', 'MESSAGE']).optional(),
     rawMessage: z.string().trim().max(1000).optional(),
+    ...offerSettings,
   })
   .strict();
 
@@ -23,6 +35,7 @@ const updateBody = z
     status: z.literal('CANCELLED').optional(),
     source: z.enum(['FORM', 'MESSAGE']).optional(),
     rawMessage: z.string().trim().max(1000).optional(),
+    ...offerSettings,
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field' });

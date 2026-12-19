@@ -10,7 +10,9 @@ const { CATEGORIES } = require('../../shared/utils/constants');
 const toPoint = ({ lat, lng }) => ({ type: 'Point', coordinates: [lng, lat] });
 
 /** Public (non-admin) view: no admin user, stock or verification details. */
-const PUBLIC_FIELDS = '_id name address location urgency peopleServed';
+const PUBLIC_FIELDS = '_id name address location urgency peopleServed city description donationAvailability';
+const PROFILE_KEYS = ['city', 'description', 'donationAvailability', 'availabilityNote'];
+const VERIFICATION_SCOPE = 'A BlanketRun admin reviewed the registration details and the representative. This is not an audit of every distribution.';
 
 function isOwner(shelter, user) {
   return String(shelter.adminUserId) === String(user.id);
@@ -29,6 +31,8 @@ async function create(body, user) {
         currentStock: body.currentStock || {},
         adminUserId: user.id,
         verified: false,
+        ...Object.fromEntries(PROFILE_KEYS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]])),
+        ...(body.organization ? { organization: body.organization } : {}),
       }],
       { session },
     ).catch((err) => {
@@ -79,7 +83,8 @@ async function update(id, body, user) {
     throw new ApiError(403, codes.FORBIDDEN, 'You can only edit your own shelter');
   }
   const set = {};
-  for (const key of ['name', 'address', 'peopleServed', 'urgency']) if (body[key] !== undefined) set[key] = body[key];
+  for (const key of ['name', 'address', 'peopleServed', 'urgency', ...PROFILE_KEYS]) if (body[key] !== undefined) set[key] = body[key];
+  if (body.organization) for (const [k, v] of Object.entries(body.organization)) set[`organization.${k}`] = v;
   if (body.location) set.location = toPoint(body.location);
   if (body.currentStock) for (const c of CATEGORIES) if (body.currentStock[c] !== undefined) set[`currentStock.${c}`] = body.currentStock[c];
   return Shelter.findByIdAndUpdate(id, { $set: set }, { returnDocument: 'after', runValidators: true });
@@ -88,7 +93,18 @@ async function update(id, body, user) {
 async function verify(id, actorId) {
   const shelter = await Shelter.findOneAndUpdate(
     { _id: id },
-    { $set: { verified: true, verifiedBy: actorId, verifiedAt: new Date() } },
+    { $set: { verified: true, verifiedBy: actorId, verifiedAt: new Date(), verificationScope: VERIFICATION_SCOPE, verificationRejectedReason: null } },
+    { returnDocument: 'after' },
+  );
+  if (!shelter) throw new ApiError(404, codes.NOT_FOUND, 'Shelter not found');
+  return shelter;
+}
+
+/** Admin declines (or withdraws) verification, with a reason the shelter can see. */
+async function reject(id, { reason }, actorId) {
+  const shelter = await Shelter.findOneAndUpdate(
+    { _id: id },
+    { $set: { verified: false, verifiedBy: actorId, verifiedAt: null, verificationScope: null, verificationRejectedReason: reason } },
     { returnDocument: 'after' },
   );
   if (!shelter) throw new ApiError(404, codes.NOT_FOUND, 'Shelter not found');
@@ -102,7 +118,7 @@ function listShelters({ verifiedOnly = false, ids } = {}) {
   const filter = {};
   if (verifiedOnly) filter.verified = true;
   if (ids) filter._id = { $in: ids };
-  return Shelter.find(filter).select('name address location peopleServed lastDeliveryAt urgency verified currentStock adminUserId').lean();
+  return Shelter.find(filter).select('name address location peopleServed lastDeliveryAt urgency verified verifiedAt verificationScope currentStock adminUserId city description donationAvailability availabilityNote').lean();
 }
 
 /** Delivery confirmed: add to the shelter's stock and stamp lastDeliveryAt. */
@@ -124,4 +140,4 @@ async function countByVerified() {
   return { verified, pending };
 }
 
-module.exports = { create, list, getById, getForUser, update, verify, listShelters, recordShelterDelivery, isOwner, countByVerified };
+module.exports = { create, list, getById, getForUser, update, verify, reject, listShelters, recordShelterDelivery, isOwner, countByVerified };

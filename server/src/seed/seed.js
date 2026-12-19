@@ -73,6 +73,10 @@ async function seedDatabase() {
       verified: s.verified,
       verifiedBy: s.verified ? admin._id : null,
       verifiedAt: s.verified ? new Date() : null,
+      verificationScope: s.verified ? 'A BlanketRun admin reviewed the registration details and the representative. This is not an audit of every distribution.' : null,
+      city: 'Delhi',
+      description: `[Seed] Sample night shelter in ${s.address.split(',')[0]} serving about ${s.peopleServed} people each winter night.`,
+      organization: { registrationNumber: `SEED-REG-${s.key}`, organizationType: 'SHELTER_HOME', representativeName: `[Seed] Shelter ${s.key} Manager` },
       isSeed: true,
     });
     user.shelterId = shelter._id;

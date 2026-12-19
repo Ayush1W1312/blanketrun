@@ -3,10 +3,12 @@ const NeedRequest = require('./needRequest.model');
 const shelters = require('../shelters');
 const ApiError = require('../../shared/utils/ApiError');
 const codes = require('../../shared/utils/codes');
-const { NEED_ACTIVE_STATUS } = require('../../shared/utils/constants');
+const { NEED_ACTIVE_STATUS, CONDITIONS } = require('../../shared/utils/constants');
 const { paginate } = require('../../shared/utils/response');
 const eventBus = require('../../shared/events/eventBus');
 const { parseNeedMessage } = require('./parser');
+
+const OFFER_SETTING_KEYS = ['acceptingOffers', 'acceptedConditions', 'deadline', 'unit', 'minOfferQty', 'maxPickupKm', 'dropOffAllowed'];
 
 function requireShelter(user) {
   if (!user.shelterId) throw new ApiError(404, codes.NOT_FOUND, 'Create your shelter profile first');
@@ -57,7 +59,7 @@ async function update(id, body, user) {
 
   const oldQty = need.quantityNeeded;
   const set = {};
-  for (const k of ['quantityNeeded', 'urgency', 'note', 'source', 'rawMessage']) if (body[k] !== undefined) set[k] = body[k];
+  for (const k of ['quantityNeeded', 'urgency', 'note', 'source', 'rawMessage', ...OFFER_SETTING_KEYS]) if (body[k] !== undefined) set[k] = body[k];
 
   let status = need.status;
   let note = 'Need updated';
@@ -120,6 +122,7 @@ async function listActiveNeeds(category, { session } = {}) {
       category: n.category,
       quantityNeeded: n.quantityNeeded,
       fulfilledQty: n.fulfilledQty,
+      reservedQty: n.reservedQty || 0,
       urgency: n.urgency,
       shelter: byId.get(String(n.shelterId)),
     }));
@@ -154,4 +157,56 @@ function summarizeActiveByShelter() {
   ]);
 }
 
-module.exports = { create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage, summarizeActiveByShelter };
+/**
+ * Lean reads skip schema defaults, and needs created before direct offers
+ * existed lack these fields. Fill them with the schema defaults.
+ */
+function withOfferDefaults(n) {
+  if (!n) return n;
+  return {
+    ...n,
+    acceptingOffers: n.acceptingOffers ?? true,
+    acceptedConditions: n.acceptedConditions?.length ? n.acceptedConditions : [...CONDITIONS],
+    deadline: n.deadline ?? null,
+    unit: n.unit || 'pieces',
+    minOfferQty: n.minOfferQty || 1,
+    maxPickupKm: n.maxPickupKm ?? null,
+    dropOffAllowed: Boolean(n.dropOffAllowed),
+    reservedQty: n.reservedQty || 0,
+  };
+}
+
+/** Active needs of these shelters (lean), for the donor discovery and NGO profile. */
+async function listActiveForShelters(shelterIds) {
+  if (!shelterIds.length) return [];
+  const rows = await NeedRequest.find({ shelterId: { $in: shelterIds }, status: { $in: [...NEED_ACTIVE_STATUS] } })
+    .select('-statusHistory -rawMessage')
+    .sort({ urgency: 1, updatedAt: -1 })
+    .lean();
+  return rows.map(withOfferDefaults);
+}
+
+async function getNeedById(id, { session } = {}) {
+  return withOfferDefaults(await NeedRequest.findById(id).session(session || null).lean());
+}
+
+/**
+ * Direct offers: reservedQty += delta. Conditional on the values read by the
+ * caller (expect), so two NGO actions racing on one need cannot both win.
+ * Positive delta needs an active need; negative delta never goes below zero.
+ */
+async function adjustReserved(needId, delta, { session, expect } = {}) {
+  if (!Number.isInteger(delta) || delta === 0) return;
+  const filter = { _id: needId };
+  if (delta > 0) {
+    filter.status = { $in: [...NEED_ACTIVE_STATUS] };
+    // A need saved before direct offers existed has no reservedQty field yet: 0 matches "missing" too.
+    if (expect) Object.assign(filter, { reservedQty: expect.reservedQty ? expect.reservedQty : { $in: [0, null] }, fulfilledQty: expect.fulfilledQty });
+  } else {
+    filter.reservedQty = { $gte: -delta };
+  }
+  const res = await NeedRequest.updateOne(filter, { $inc: { reservedQty: delta } }, { session });
+  if (res.modifiedCount !== 1) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This requirement changed at the same time. Try again.');
+}
+
+module.exports = { create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage, summarizeActiveByShelter, listActiveForShelters, getNeedById, adjustReserved };
