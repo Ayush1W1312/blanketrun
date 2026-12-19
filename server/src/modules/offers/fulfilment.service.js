@@ -370,7 +370,8 @@ async function decide(id, { action, reason, shelterId, needRequestId }, user, no
     return { ...(await base.getById(newId, user)), replacedOfferId: String(id) };
   }
   const text = reason || (action === 'GIVE_ELSEWHERE' ? 'Donor will give these items to another NGO' : offer.actionReason === 'FAILED_PICKUPS' ? 'Donor cancelled after repeated failed pickups' : 'Donor cancelled after the collection window ended');
-  await Offer.updateOne({ _id: id, status: 'ACTION_REQUIRED' }, { $push: { auditLog: audit(action, user, 'DONOR', text) } });
+  // base.cancel writes the CANCEL entry to the audit log (for every role, not only here).
+  if (action === 'GIVE_ELSEWHERE') await Offer.updateOne({ _id: id, status: 'ACTION_REQUIRED' }, { $push: { auditLog: audit(action, user, 'DONOR', text) } });
   return base.cancel(id, { reason: text }, user);
 }
 

@@ -143,7 +143,7 @@ export default function MakeOffer() {
               </div>
             ))}
             {photos.length < 3 && (
-              <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 text-xs text-slate-500 hover:border-ember-400 hover:text-ember-600">
+              <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 text-xs text-slate-500 hover:border-ember-400 hover:text-ember-700">
                 <Camera className="h-5 w-5" aria-hidden />{busyPhoto ? 'Resizing…' : 'Add photo'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={addPhotos} disabled={busyPhoto} />
               </label>

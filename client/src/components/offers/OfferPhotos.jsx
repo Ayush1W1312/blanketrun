@@ -38,9 +38,11 @@ export default function OfferPhotos({ offer, size = 'h-20 w-20' }) {
             <img src={urls[pid]} alt={`Offer photo ${i + 1}`} className={`${size} rounded-lg object-cover ring-1 ring-slate-200`} />
           </a>
         ) : (
-          <div key={pid} className={`${size} flex items-center justify-center rounded-lg bg-slate-100 text-slate-400`}>
-            {failed[pid] ? <ImageOff className="h-5 w-5" aria-label="Photo could not load" /> : <span className="text-[10px]">Loading</span>}
-          </div>
+          failed[pid] ? (
+            <div key={pid} className={`${size} flex flex-col items-center justify-center gap-1 rounded-lg bg-slate-100 text-slate-500`}>
+              <ImageOff className="h-5 w-5" aria-hidden /><span className="text-[10px]">Not available</span>
+            </div>
+          ) : <div key={pid} role="status" aria-label="Loading photo" className={`${size} skeleton rounded-lg`} />
         ),
       )}
     </div>

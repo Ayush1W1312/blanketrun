@@ -94,7 +94,7 @@ export default function EscalationModal({ offer, onClose, onDone }) {
                 onClick={() => { setChoice(o.key); setError(''); }}
                 className={cn('rounded-lg border p-3 text-left transition', choice === o.key ? 'border-ember-500 bg-ember-50 ring-1 ring-ember-500' : 'border-slate-200 hover:border-slate-300', disabled && 'cursor-not-allowed opacity-50')}
               >
-                <Icon className="h-5 w-5 text-ember-600" aria-hidden />
+                <Icon className="h-5 w-5 text-ember-700" aria-hidden />
                 <p className="mt-2 font-semibold text-navy-900">{o.title}</p>
                 <p className="mt-1 text-xs text-slate-600">{disabled ? 'Already used once for this offer.' : o.text}</p>
               </button>
@@ -106,7 +106,7 @@ export default function EscalationModal({ offer, onClose, onDone }) {
           <div>
             <p className="mb-2 font-medium text-slate-700">Verified NGOs near your pickup point that need {CATEGORY_LABEL[offer.category]?.toLowerCase()}</p>
             {alts.loading ? <Spinner /> : alts.error ? <p className="text-red-600">{alts.error.message}</p> : !alts.data?.length ? (
-              <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">No other verified NGO nearby needs this item right now. Give one last chance, cancel, or <Link to="/donor/ngos" className="text-ember-600 hover:underline">browse NGOs</Link>.</p>
+              <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">No other verified NGO nearby needs this item right now. Give one last chance, cancel, or <Link to="/donor/ngos" className="text-ember-700 hover:underline">browse NGOs</Link>.</p>
             ) : (
               <ul className="max-h-64 space-y-2 overflow-y-auto">
                 {alts.data.map((n) => (

@@ -1,5 +1,6 @@
 // A BlanketRun donation certificate: a verified record of what an NGO confirmed receiving.
 // Used by the public check page (/certificates/:no) and the donor's /donor/certificates.
+import { useState } from 'react';
 import { Award, BadgeCheck, KeyRound, Package, ShieldCheck } from 'lucide-react';
 import { CATEGORY_LABEL, CONDITION_LABEL, fmtDate } from '../../lib/constants';
 
@@ -10,6 +11,7 @@ const apiBase = import.meta.env.VITE_API_URL || '/api';
  *         quantity (received), offeredQty, handover: 'CODE_VERIFIED' | 'DROP_OFF', sample }
  */
 export default function CertificateDocument({ cert }) {
+  const [qrFailed, setQrFailed] = useState(false);
   const verifyPath = `/certificates/${cert.certificateNo}`;
   const verifyUrl = `${window.location.origin}${verifyPath}`;
   return (
@@ -45,8 +47,12 @@ export default function CertificateDocument({ cert }) {
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800"><KeyRound className="h-4 w-4" aria-hidden />OTP-verified hand-over</span>
         )}
         <div className="flex items-center gap-3">
-          <img src={`${apiBase}/public/certificates/${encodeURIComponent(cert.certificateNo)}/qr.svg`} alt={`QR code to verify certificate ${cert.certificateNo}`} className="h-20 w-20 rounded-md ring-1 ring-slate-200" />
-          <p className="max-w-[12rem] text-xs text-slate-500">Scan or visit<br /><a href={verifyPath} className="break-all font-medium text-ember-600 hover:underline">{verifyUrl}</a></p>
+          {qrFailed ? (
+            <span className="flex h-20 w-20 items-center justify-center rounded-md bg-slate-50 text-center text-[10px] leading-tight text-slate-500 ring-1 ring-slate-200">QR unavailable: use the link</span>
+          ) : (
+            <img src={`${apiBase}/public/certificates/${encodeURIComponent(cert.certificateNo)}/qr.svg`} alt={`QR code to verify certificate ${cert.certificateNo}`} onError={() => setQrFailed(true)} className="h-20 w-20 rounded-md ring-1 ring-slate-200" />
+          )}
+          <p className="max-w-[12rem] text-xs text-slate-500">Scan or visit<br /><a href={verifyPath} className="break-all font-medium text-ember-700 hover:underline">{verifyUrl}</a></p>
         </div>
       </div>
 

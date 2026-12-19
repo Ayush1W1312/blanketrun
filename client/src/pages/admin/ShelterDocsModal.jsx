@@ -37,7 +37,7 @@ export function ShelterDocsModal({ shelter, onClose, onChanged }) {
 
   return (
     <Modal open onClose={onClose} title={`Documents: ${shelter.name}`} size="lg">
-      {loading && !docs ? <PageSpinner /> : !docs?.length ? <p className="text-sm text-slate-500">This shelter has not uploaded any documents.</p> : (
+      {loading && !docs ? <PageSpinner compact /> : !docs?.length ? <p className="text-sm text-slate-500">This shelter has not uploaded any documents.</p> : (
         <ul className="divide-y divide-slate-100 text-sm">
           {docs.map((d) => (
             <li key={d._id} className="space-y-2 py-3">
@@ -70,7 +70,7 @@ export function ShelterInsightsModal({ shelter, onClose }) {
   const { data, error, loading } = useAsync(() => offersApi.insights(shelter._id), [shelter._id]);
   return (
     <Modal open onClose={onClose} title={`Direct donations: ${shelter.name}`} size="lg">
-      {loading && !data ? <PageSpinner /> : error ? <p className="text-sm text-red-600">{error.message}</p> : <InsightsView data={data} />}
+      {loading && !data ? <PageSpinner compact /> : error ? <p className="text-sm text-red-600">{error.message}</p> : <InsightsView data={data} />}
     </Modal>
   );
 }

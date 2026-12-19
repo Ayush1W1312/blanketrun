@@ -10,7 +10,7 @@ export function Field({ id, label, hint, error, required, children }) {
       {label && (
         <label htmlFor={id} className="block text-sm font-medium text-slate-700">
           {label}
-          {required && <span className="ml-0.5 text-ember-600" aria-hidden>*</span>}
+          {required && <span className="ml-0.5 text-ember-700" aria-hidden>*</span>}
         </label>
       )}
       {children}

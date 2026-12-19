@@ -2,7 +2,7 @@ import { cn } from './cn';
 import Spinner from './Spinner';
 
 const VARIANTS = {
-  primary: 'bg-ember-500 text-white hover:bg-ember-600 active:bg-ember-700 shadow-sm',
+  primary: 'bg-ember-500 text-navy-950 font-semibold hover:bg-ember-400 active:bg-ember-600 shadow-sm shadow-ember-500/20',
   secondary: 'bg-navy-900 text-white hover:bg-navy-800 shadow-sm',
   outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
   ghost: 'text-slate-600 hover:bg-slate-100',

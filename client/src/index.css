@@ -1,14 +1,15 @@
 @import 'tailwindcss';
 
-/* BlanketRun design tokens: deep navy (brand), ice blue (secondary), warm orange (CTA). */
+/* WarmLoop design tokens: deep navy surfaces, warm amber/terracotta accents, ice blue secondary.
+   Contrast: navy text on ember-500 (~7:1) for primary buttons; ember-700 for amber text on white (AA). */
 @theme {
   --font-sans: 'Plus Jakarta Sans Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --color-navy-950: #06122a;
-  --color-navy-900: #0b1f3a;
-  --color-navy-800: #132c50;
-  --color-navy-700: #1c3a66;
-  --color-navy-600: #2a4d80;
+  --color-navy-950: #0b1426;
+  --color-navy-900: #0f1a2e;
+  --color-navy-800: #18263f;
+  --color-navy-700: #223553;
+  --color-navy-600: #30476d;
   --color-navy-100: #e3e9f2;
 
   --color-ice-50: #f3f9fd;
@@ -17,11 +18,13 @@
   --color-ice-300: #8ec5e8;
   --color-ice-500: #3f97cf;
 
-  --color-ember-50: #fff5eb;
-  --color-ember-100: #ffe6cc;
-  --color-ember-500: #f28c28;
-  --color-ember-600: #d9731a;
-  --color-ember-700: #b35b12;
+  --color-ember-50: #fdf5ec;
+  --color-ember-100: #fbe6cf;
+  --color-ember-300: #f2b87a;
+  --color-ember-400: #eaa257;
+  --color-ember-500: #e08e3b;
+  --color-ember-600: #d9822b;
+  --color-ember-700: #9a5414;
 }
 
 @layer base {
@@ -32,6 +35,44 @@
     @apply bg-slate-50 text-slate-800;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-ice-500;
+    @apply outline-2 outline-offset-2 outline-ember-500;
   }
+}
+
+@layer components {
+  /* Frosted glass for dark sections */
+  .glass {
+    @apply border border-white/10 bg-white/5 backdrop-blur-md;
+  }
+  /* Loading placeholder */
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-slate-200/80;
+  }
+  .skeleton-dark {
+    @apply animate-pulse rounded-lg bg-white/10;
+  }
+}
+
+/* Links in the footer under the auth card sit on navy */
+.auth-footer a { color: var(--color-ember-400); }
+.auth-footer a:hover { color: var(--color-ember-300); }
+
+/* Winter scene animations (decorative) */
+@keyframes br-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes br-glow { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+@keyframes br-flicker { 0%, 100% { transform: scale(1, 1); } 33% { transform: scale(0.92, 1.08); } 66% { transform: scale(1.06, 0.94); } }
+@keyframes br-smoke { 0% { transform: translate(0, 0) scale(0.6); opacity: 0.7; } 100% { transform: translate(6px, -26px) scale(1.8); opacity: 0; } }
+@keyframes br-aurora { 0%, 100% { opacity: 0.55; transform: translateX(0); } 50% { opacity: 1; transform: translateX(14px); } }
+@keyframes br-light { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 3px currentColor); } 50% { opacity: 0.45; filter: none; } }
+
+.twinkle { animation: br-twinkle 2.4s ease-in-out infinite; }
+.window-glow { animation: br-glow 3.2s ease-in-out infinite; }
+.lamp-glow { animation: br-glow 2.6s ease-in-out infinite; }
+.flame { transform-box: fill-box; transform-origin: 50% 100%; animation: br-flicker 0.9s ease-in-out infinite; }
+.smoke { transform-box: fill-box; transform-origin: center; animation: br-smoke 4.2s ease-out infinite; }
+.aurora { animation: br-aurora 9s ease-in-out infinite; }
+.string-light { animation: br-light 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle, .window-glow, .lamp-glow, .flame, .smoke, .aurora, .string-light { animation: none; }
 }

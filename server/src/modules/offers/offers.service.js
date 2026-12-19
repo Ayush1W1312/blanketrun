@@ -335,6 +335,10 @@ async function cancel(id, { reason }, user) {
   if (viewer === 'SHELTER' && existing.status === 'PENDING') {
     throw new ApiError(409, codes.INVALID_OFFER_STATE, 'Reject a pending offer instead of cancelling it');
   }
+  // Waiting on the donor (missed window or 3 failed pickups): only the donor (or an admin) decides.
+  if (viewer === 'SHELTER' && existing.status === 'ACTION_REQUIRED') {
+    throw new ApiError(409, codes.INVALID_OFFER_STATE, 'The donor is deciding what happens to this offer. You cannot cancel it now.');
+  }
   if (!OFFER_CANCELLABLE_STATUS.includes(existing.status)) {
     const after = ['COLLECTED', 'COMPLETED'].includes(existing.status);
     throw new ApiError(409, codes.INVALID_OFFER_STATE, after ? 'Items were already handed over. This needs a correction by an admin, not a cancellation.' : `This offer is already ${existing.status.toLowerCase()}`, { status: existing.status });
@@ -344,7 +348,7 @@ async function cancel(id, { reason }, user) {
       { _id: id, status: { $in: [...OFFER_CANCELLABLE_STATUS] } },
       {
         $set: { status: 'CANCELLED', cancelReason: reason, cancelledBy: viewer, reservedQty: 0 },
-        $push: { statusHistory: { status: 'CANCELLED', by: user.id, role: viewer, note: reason } },
+        $push: { statusHistory: { status: 'CANCELLED', by: user.id, role: viewer, note: reason }, auditLog: { action: 'CANCEL', by: user.id, role: viewer, reason, at: new Date() } },
       },
       { session, returnDocument: 'before' },
     );

@@ -75,7 +75,7 @@ export default function VolunteerDashboard() {
       <Link to="/volunteer/pickups" className="block">
         <Card className={counts.data?.pickups ? 'ring-2 ring-ember-300' : ''}>
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ember-50 text-ember-600"><PackageCheck className="h-6 w-6" aria-hidden /></span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ember-50 text-ember-700"><PackageCheck className="h-6 w-6" aria-hidden /></span>
             <div className="flex-1">
               <p className="font-semibold text-navy-900">
                 NGO pickups assigned to you: {counts.loading ? '…' : counts.data?.pickups ?? '-'}
@@ -86,11 +86,11 @@ export default function VolunteerDashboard() {
                   : 'When an NGO assigns you to collect a donor\'s items, the pickup appears here.'}
               </p>
             </div>
-            <span className="text-sm font-medium text-ember-600">Open</span>
+            <span className="text-sm font-medium text-ember-700">Open</span>
           </div>
         </Card>
       </Link>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Warehouse bundles</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Collection-centre deliveries</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <Link to="/volunteer/tasks"><StatCard label="Open tasks" value={counts.data?.open ?? '-'} icon={ClipboardCheck} tone="ember" loading={counts.loading} /></Link>
         <Link to="/volunteer/my-tasks"><StatCard label="My active deliveries" value={counts.data?.mine ?? '-'} icon={Truck} loading={counts.loading} /></Link>

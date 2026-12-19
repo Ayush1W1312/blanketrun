@@ -254,7 +254,7 @@ function RunModal({ id, onClose }) {
   return (
     <Modal open onClose={onClose} title="Allocation run" size="lg">
       {run.error && <ErrorState error={run.error} onRetry={run.reload} />}
-      {!r && !run.error && <p className="text-sm text-slate-500">Loading…</p>}
+      {!r && !run.error && <div role="status" className="space-y-2"><span className="sr-only">Loading…</span><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-3/4" /><div className="skeleton h-4 w-2/3" /></div>}
       {r && (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-3">

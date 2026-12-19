@@ -86,7 +86,7 @@ export default function NotificationBell() {
       >
         <Bell className="h-5 w-5" aria-hidden />
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-500 px-1 text-[11px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-500 px-1 text-[11px] font-bold text-navy-950">
             {count > 99 ? '99+' : count}
           </span>
         )}
@@ -96,14 +96,14 @@ export default function NotificationBell() {
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <p className="text-sm font-semibold text-navy-900">Notifications</p>
             {count > 0 && (
-              <button type="button" onClick={markAll} className="inline-flex items-center gap-1 text-xs font-medium text-ember-600 hover:text-ember-700">
+              <button type="button" onClick={markAll} className="inline-flex items-center gap-1 text-xs font-medium text-ember-700 hover:underline">
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden /> Mark all read
               </button>
             )}
           </div>
           <ul className="max-h-96 overflow-y-auto">
             {error && <li className="px-4 py-6 text-center text-sm text-red-600">Could not load notifications.</li>}
-            {!error && items === null && <li className="px-4 py-6 text-center text-sm text-slate-500">Loading…</li>}
+            {!error && items === null && [0, 1, 2].map((i) => <li key={i} aria-hidden className="space-y-2 px-4 py-3"><div className="skeleton h-3.5 w-2/3" /><div className="skeleton h-3 w-full" /></li>)}
             {!error && items?.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Nothing yet.</li>}
             {items?.map((n) => (
               <li key={n._id}>

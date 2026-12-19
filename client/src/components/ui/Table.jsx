@@ -1,5 +1,4 @@
 import EmptyState from './EmptyState';
-import Spinner from './Spinner';
 
 /**
  * columns: [{ key, header, render?: (row) => node, className? }]
@@ -8,6 +7,7 @@ import Spinner from './Spinner';
 export default function Table({ columns, rows, rowKey = '_id', loading, empty, onRowClick }) {
   return (
     <div className="overflow-x-auto">
+      <span className="sr-only" role="status">{loading ? 'Loading rows' : ''}</span>
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <thead className="bg-slate-50">
           <tr>
@@ -19,10 +19,14 @@ export default function Table({ columns, rows, rowKey = '_id', loading, empty, o
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
-          {loading ? (
-            <tr>
-              <td colSpan={columns.length} className="py-10 text-center"><Spinner label="Loading rows" /></td>
-            </tr>
+          {loading && rows.length === 0 ? (
+            [0, 1, 2, 3].map((i) => (
+              <tr key={`sk${i}`} aria-hidden>
+                {columns.map((c, j) => (
+                  <td key={c.key} className="px-4 py-3.5"><div className={`skeleton h-4 ${j === 0 ? 'w-24' : j % 2 ? 'w-32' : 'w-16'}`} /></td>
+                ))}
+              </tr>
+            ))
           ) : rows.length === 0 ? (
             <tr>
               <td colSpan={columns.length}>{empty || <EmptyState title="Nothing here yet" />}</td>

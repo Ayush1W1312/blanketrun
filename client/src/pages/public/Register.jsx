@@ -57,7 +57,7 @@ export default function Register() {
       subtitle={picking ? 'Choose how you want to help.' : current.sub}
       footer={
         <>
-          Already registered? <Link to="/login" className="font-medium text-ember-600 hover:text-ember-700">Log in</Link>
+          Already registered? <Link to="/login" className="font-medium text-ember-700 hover:underline">Log in</Link>
         </>
       }
     >
@@ -66,8 +66,8 @@ export default function Register() {
 
         {!picking && (
           <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-            <span className="inline-flex items-center gap-2 whitespace-nowrap"><current.icon className="h-4 w-4 text-ember-600" aria-hidden />Signing up as <strong className="text-navy-900">{current.label}</strong></span>
-            <button type="button" onClick={() => setPicking(true)} className="whitespace-nowrap font-medium text-ember-600 hover:text-ember-700">Wrong role? Switch</button>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap"><current.icon className="h-4 w-4 text-ember-700" aria-hidden />Signing up as <strong className="text-navy-900">{current.label}</strong></span>
+            <button type="button" onClick={() => setPicking(true)} className="whitespace-nowrap font-medium text-ember-700 hover:underline">Wrong role? Switch</button>
           </p>
         )}
         {picking && <fieldset>
@@ -85,7 +85,7 @@ export default function Register() {
                   )}
                 >
                   <input type="radio" name="role" value={r.value} checked={active} onChange={onChange} className="sr-only" />
-                  <Icon className={cn('h-5 w-5', active ? 'text-ember-600' : 'text-slate-500')} aria-hidden />
+                  <Icon className={cn('h-5 w-5', active ? 'text-ember-700' : 'text-slate-500')} aria-hidden />
                   <span className="mt-1 text-sm font-medium text-navy-900">{r.label}</span>
                   <span className="mt-0.5 hidden text-xs text-slate-500 sm:block">{r.desc}</span>
                 </label>

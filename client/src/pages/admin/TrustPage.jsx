@@ -1,12 +1,13 @@
 // Admin: problem reports on direct donations (with quantity correction) and review moderation.
 import { useState } from 'react';
-import { EyeOff, Eye, Scale, ShieldAlert } from 'lucide-react';
+import { EyeOff, Eye, History, Scale, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
 import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
 import Stars from '../../components/offers/Stars';
+import OfferCard from '../../components/offers/OfferCard';
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, useToast } from '../../components/ui';
 import { offersApi } from '../../api/offers';
 import useAsync from '../../lib/useAsync';
@@ -128,13 +129,31 @@ function Reviews() {
   );
 }
 
+function OfferActivity() {
+  const [status, setStatus] = useState('ACTION_REQUIRED');
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useAsync(() => offersApi.list({ page, limit: 10, ...(status ? { status } : {}) }), [status, page]);
+  const items = data?.data || [];
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-600">Every failed pickup, extension, last chance, NGO change and cancellation is recorded with who did it, their role, the reason and the time. Only donors decide escalated offers; nothing is reassigned automatically.</p>
+      <OfferTabs tabs={[{ key: 'ACTION_REQUIRED', label: 'Waiting on donor' }, { key: 'CANCELLED', label: 'Cancelled' }, { key: 'COMPLETED', label: 'Completed' }, { key: '', label: 'All' }]} value={status} onChange={(k) => { setStatus(k); setPage(1); }} />
+      {error ? <Card><ErrorState error={error} onRetry={reload} /></Card>
+        : loading && !items.length ? <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="skeleton h-40 rounded-xl" />)}</div>
+        : !items.length ? <Card><EmptyState icon={History} title="No offers here" message="Offers in this state will show here with their full activity log." /></Card>
+        : <div className="space-y-3">{items.map((o) => <OfferCard key={o._id} offer={o} viewer="ADMIN" />)}</div>}
+      <Pager meta={data?.meta} onPage={setPage} />
+    </div>
+  );
+}
+
 export default function TrustPage() {
   const [tab, setTab] = useState('disputes');
   return (
     <div className="space-y-6">
-      <PageHeader title="Trust & safety" subtitle="Problem reports on direct donations and donor reviews." />
-      <OfferTabs tabs={[{ key: 'disputes', label: 'Problem reports' }, { key: 'reviews', label: 'Reviews' }]} value={tab} onChange={setTab} />
-      {tab === 'disputes' ? <Disputes /> : <Reviews />}
+      <PageHeader title="Trust & safety" subtitle="Problem reports, offer activity logs and donor reviews." />
+      <OfferTabs tabs={[{ key: 'disputes', label: 'Problem reports' }, { key: 'activity', label: 'Offer activity' }, { key: 'reviews', label: 'Reviews' }]} value={tab} onChange={setTab} />
+      {tab === 'disputes' ? <Disputes /> : tab === 'activity' ? <OfferActivity /> : <Reviews />}
     </div>
   );
 }

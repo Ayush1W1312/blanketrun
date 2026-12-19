@@ -120,9 +120,13 @@ describe('failed pickup escalation', () => {
       await scheduleAndAssign(a, id, vol);
       await post(id, 'pickup-failed', a.ngo, { reason: `Attempt ${i + 1} missed` }).expect(200);
     }
+    // The decision is the donor's: the NGO cannot cancel it away.
+    const blocked = await post(id, 'cancel', a.ngo, { reason: 'Too much trouble' }).expect(409);
+    expect(blocked.body.error.code).toBe('INVALID_OFFER_STATE');
     const o = (await post(id, 'decision', donor, { action: 'CANCEL', reason: 'Gave them to a neighbour instead' }).expect(200)).body.data;
     expect(o).toMatchObject({ status: 'CANCELLED', cancelReason: 'Gave them to a neighbour instead' });
     expect(o.auditLog.at(-1)).toMatchObject({ action: 'CANCEL', role: 'DONOR' });
+    expect(o.auditLog.filter((e) => e.action === 'CANCEL')).toHaveLength(1);
     expect((await needOf(a.ngo, a.needId)).reservedQty).toBe(0);
   });
 });

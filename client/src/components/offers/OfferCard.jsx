@@ -126,7 +126,7 @@ export default function OfferCard({ offer, viewer, actions }) {
       {reason && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"><strong>Reason:</strong> {reason}</p>}
 
       <details className="group mt-3">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-ember-600">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-ember-700">
           Details <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" aria-hidden />
         </summary>
         <div className="mt-3 space-y-3 text-sm">

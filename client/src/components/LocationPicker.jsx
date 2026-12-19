@@ -43,7 +43,7 @@ export default function LocationPicker({ value, onChange, height = 280, emptyHin
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>{value ? `Pin: ${value.lat}, ${value.lng}` : emptyHint}</span>
-        <button type="button" onClick={useMyLocation} className="font-medium text-ember-600 hover:text-ember-700">Use my current location</button>
+        <button type="button" onClick={useMyLocation} className="font-medium text-ember-700 hover:underline">Use my current location</button>
       </div>
     </div>
   );

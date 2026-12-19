@@ -15,7 +15,7 @@ function OtpModal({ bundle, onClose }) {
   return (
     <Modal open onClose={onClose} title={`Delivery code for ${bundle.code}`} size="sm">
       {otp.error && <ErrorState error={otp.error} onRetry={otp.reload} />}
-      {!otp.data && !otp.error && <p className="text-sm text-slate-500">Loading…</p>}
+      {!otp.data && !otp.error && <div role="status" className="space-y-2"><span className="sr-only">Loading…</span><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-3/4" /><div className="skeleton h-4 w-2/3" /></div>}
       {otp.data && (
         <div className="space-y-4 text-center">
           <p className="text-sm text-slate-600">Check the items first. Then read this code to the volunteer.</p>

@@ -87,7 +87,7 @@ export default function ShelterOffers() {
     if (o.review && !o.review.reply) b.push(<Button key="reply" size="sm" variant="outline" icon={Reply} onClick={open('reply')}>Reply to review</Button>);
     if (!['PENDING', 'REJECTED'].includes(o.status) && o.dispute?.status !== 'OPEN') b.push(<Button key="dispute" size="sm" variant="ghost" icon={AlertOctagon} onClick={open('dispute')}>Report a problem</Button>);
     if (!['REJECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) b.push(<Button key="chat" size="sm" variant="ghost" icon={MessageSquare} onClick={open('chat')}>Messages</Button>);
-    if (OFFER_CANCELLABLE_STATUS.includes(o.status)) b.push(<Button key="cancel" size="sm" variant="ghost" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>);
+    if (OFFER_CANCELLABLE_STATUS.includes(o.status) && o.status !== 'ACTION_REQUIRED') b.push(<Button key="cancel" size="sm" variant="ghost" icon={XCircle} onClick={() => setCancelling(o)}>Cancel</Button>);
     const inWindow = ['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status);
     if (inWindow && !o.extensionUsed) b.push(<Button key="ext" size="sm" variant="ghost" icon={CalendarPlus} onClick={async () => { try { await offersApi.extend(o._id); toast.success('Window extended by 2 days'); reload(); } catch (err) { toast.error(err); } }}>Extend 2 days</Button>);
     if (inWindow) b.push(<Button key="slot" size="sm" variant="outline" icon={CalendarClock} onClick={open('schedule')}>{o.pickupSlot ? 'Change slot' : o.dropOff ? 'Set drop-off time' : 'Schedule pickup'}</Button>);

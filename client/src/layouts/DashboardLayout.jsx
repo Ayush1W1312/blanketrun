@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, X } from 'lucide-react';
 import Logo from '../components/Logo';
+import Snowfall, { useSnowSetting } from '../components/winter/Snowfall';
 import NotificationBell from '../components/NotificationBell';
 import { useAuth, HOME_BY_ROLE } from '../context/AuthContext';
 import { cn } from '../components/ui';
@@ -17,7 +18,7 @@ function NavItem({ item, onClick }) {
       className={({ isActive }) =>
         cn(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-          isActive ? 'bg-white/10 text-white' : 'text-ice-200/80 hover:bg-white/5 hover:text-white',
+          isActive ? 'bg-white/10 text-white shadow-[inset_3px_0_0_0_var(--color-ember-500)] [&>svg]:text-ember-400' : 'text-ice-200/80 hover:bg-white/5 hover:text-white',
         )
       }
     >
@@ -33,6 +34,7 @@ export default function DashboardLayout() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const items = NAV[user.role] || [];
+  const [snow] = useSnowSetting();
 
   useEffect(() => setOpen(false), [location.pathname]);
 
@@ -42,7 +44,9 @@ export default function DashboardLayout() {
   };
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-navy-900 px-4 py-5">
+    <div className="relative isolate flex h-full flex-col overflow-hidden bg-gradient-to-b from-navy-900 to-navy-950 px-4 py-5">
+      <Snowfall active={snow} density={0.45} className="-z-10 opacity-70" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 -z-10 h-64 w-64 rounded-full bg-ember-500/15 blur-3xl" />
       <div className="px-2">
         <Logo to={HOME_BY_ROLE[user.role]} light />
       </div>

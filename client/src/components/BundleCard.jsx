@@ -47,7 +47,7 @@ export default function BundleCard({ bundle, showVolunteer = false, children }) 
               <span className="font-medium text-navy-900">{shortName(shelter.name)}</span>
               {shelter.address && <span> · {shelter.address}</span>}
               {link && (
-                <a href={link} target="_blank" rel="noreferrer" className="ml-2 text-ember-600 hover:underline">
+                <a href={link} target="_blank" rel="noreferrer" className="ml-2 text-ember-700 hover:underline">
                   Map
                 </a>
               )}
@@ -58,7 +58,7 @@ export default function BundleCard({ bundle, showVolunteer = false, children }) 
           <p className="flex items-center gap-2">
             <User className="h-4 w-4 text-slate-400" aria-hidden /> {shortName(volunteer.name)}
             {volunteer.phone && (
-              <a href={`tel:${volunteer.phone}`} className="inline-flex items-center gap-1 text-ember-600 hover:underline">
+              <a href={`tel:${volunteer.phone}`} className="inline-flex items-center gap-1 text-ember-700 hover:underline">
                 <Phone className="h-3.5 w-3.5" aria-hidden /> {volunteer.phone}
               </a>
             )}

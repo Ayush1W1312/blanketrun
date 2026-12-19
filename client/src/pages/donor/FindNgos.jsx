@@ -87,7 +87,7 @@ function NgoCard({ ngo, origin, filtered, rank }) {
           {open.map((r) => (
             <li key={r.id} className="rounded-lg bg-ice-50 px-2.5 py-1 text-xs text-navy-800">
               {CATEGORY_LABEL[r.category]}: <strong>{r.remaining}</strong> {r.unit} still needed
-              {['HIGH', 'CRITICAL'].includes(r.urgency) && <span className="ml-1 font-semibold text-ember-600">{r.urgency.toLowerCase()}</span>}
+              {['HIGH', 'CRITICAL'].includes(r.urgency) && <span className="ml-1 font-semibold text-ember-700">{r.urgency.toLowerCase()}</span>}
             </li>
           ))}
         </ul>

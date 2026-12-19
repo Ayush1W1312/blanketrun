@@ -9,9 +9,18 @@ import AuthCard from './AuthCard';
 // and the password itself is never shown: it is SEED_DEFAULT_PASSWORD in server/.env.
 const DEMO_ACCOUNTS = [
   { role: 'Donor', email: 'donor1@seed.blanketrun', note: 'Ayush Gusain: certificates, urgent pickup' },
-  { role: 'NGO / Shelter', email: 'sheltera@seed.blanketrun', note: 'Delhi night shelter' },
-  { role: 'NGO (Dehradun)', email: 'ngo.doon@seed.blanketrun', note: 'Accepts offers, schedules pickups' },
-  { role: 'Volunteer', email: 'volunteer1@seed.blanketrun', note: 'Assigned NGO pickup' },
+  { role: 'Donor', email: 'donor2@seed.blanketrun', note: 'Clean donor' },
+  { role: 'NGO (Dehradun)', email: 'ngo.doon@seed.blanketrun', note: 'Doon Winter Relief Trust: new offer, pickup in progress' },
+  { role: 'NGO (Dehradun)', email: 'ngo.rajpur@seed.blanketrun', note: 'Rajpur Road Seva Samiti' },
+  { role: 'NGO (Dehradun)', email: 'ngo.rispana@seed.blanketrun', note: 'Rispana Night Shelter: 3 failed pickups' },
+  { role: 'Shelter (Delhi)', email: 'sheltera@seed.blanketrun', note: 'Shelter A, Kashmere Gate' },
+  { role: 'Shelter (Delhi)', email: 'shelterb@seed.blanketrun', note: 'Shelter B, Sarai Kale Khan' },
+  { role: 'Shelter (Delhi)', email: 'shelterc@seed.blanketrun', note: 'Shelter C, Yamuna Pushta' },
+  { role: 'Shelter (Delhi)', email: 'shelterd@seed.blanketrun', note: 'Shelter D, Rohini (unverified)' },
+  { role: 'Volunteer', email: 'volunteer1@seed.blanketrun', note: 'Riya: NGO pickup waiting for the code' },
+  { role: 'Volunteer', email: 'volunteer2@seed.blanketrun', note: 'Arjun: available' },
+  { role: 'Volunteer', email: 'volunteer3@seed.blanketrun', note: 'Sana: unavailable' },
+  { role: 'Volunteer', email: 'volunteer4@seed.blanketrun', note: 'Dev: available' },
   { role: 'Admin', email: 'admin@seed.blanketrun', note: 'Verification, trust & safety' },
 ];
 
@@ -19,13 +28,13 @@ function DemoAccounts({ onPick }) {
   return (
     <details className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-navy-900">
-        <FlaskConical className="h-4 w-4 text-ember-600" aria-hidden />Demo accounts (local development only)
+        <FlaskConical className="h-4 w-4 text-ember-700" aria-hidden />Demo accounts (local development only)
       </summary>
       <p className="mt-2 text-xs text-slate-500">
         Password for every seeded account: the <code className="rounded bg-slate-100 px-1">SEED_DEFAULT_PASSWORD</code> value in <code className="rounded bg-slate-100 px-1">server/.env</code>.
         Use a separate browser profile or private window per role to stay signed in as several roles at once.
       </p>
-      <ul className="mt-3 divide-y divide-slate-100">
+      <ul className="mt-3 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1">
         {DEMO_ACCOUNTS.map((a) => (
           <li key={a.email} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
@@ -73,7 +82,7 @@ export default function Login() {
       subtitle="Donors, shelters, volunteers and admins all sign in here."
       footer={
         <>
-          New here? <Link to="/register" className="font-medium text-ember-600 hover:text-ember-700">Create an account</Link>
+          New here? <Link to="/register" className="font-medium text-ember-700 hover:underline">Create an account</Link>
         </>
       }
     >

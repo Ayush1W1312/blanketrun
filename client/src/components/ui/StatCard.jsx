@@ -8,7 +8,7 @@ export default function StatCard({ label, value, hint, icon: Icon, tone = 'navy'
   const iconTone = {
     navy: 'bg-navy-100 text-navy-800',
     ice: 'bg-ice-100 text-ice-500',
-    ember: 'bg-ember-50 text-ember-600',
+    ember: 'bg-ember-50 text-ember-700',
     green: 'bg-emerald-50 text-emerald-600',
   }[tone];
   const Wrapper = to ? Link : 'div';
@@ -30,7 +30,7 @@ export default function StatCard({ label, value, hint, icon: Icon, tone = 'navy'
         )}
       </div>
       {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
-      {to && <p className="mt-2 inline-flex items-center gap-0.5 text-xs font-medium text-ember-600 group-hover:text-ember-700">View all<ChevronRight className="h-3.5 w-3.5" aria-hidden /></p>}
+      {to && <p className="mt-2 inline-flex items-center gap-0.5 text-xs font-medium text-ember-700 group-hover:underline">View all<ChevronRight className="h-3.5 w-3.5" aria-hidden /></p>}
     </Wrapper>
   );
 }

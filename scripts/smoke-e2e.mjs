@@ -110,6 +110,79 @@ check('Change NGO alternatives offered', (alts.json?.data || []).length > 0, (al
 const certs = await call('GET', '/api/offers?status=COMPLETED', { token: d1 });
 check('Ayush Gusain has 2 certificates', (certs.json?.data || []).filter((o) => o.certificateNo).length === 2);
 
+// 5. Portal audit: NGO, volunteer, admin, auth rules (donor3 + Rispana, so donor1's demo states stay intact)
+const d3 = await login('donor3@seed.blanketrun');
+const risp = await login('ngo.rispana@seed.blanketrun');
+const admin = tokens['admin@seed.blanketrun'];
+const v1 = tokens['volunteer1@seed.blanketrun'];
+const needsOf = async (t) => (await call('GET', '/api/needs?limit=50', { token: t })).json?.data || [];
+
+// NGO: create, edit, close a requirement
+const newNeed = await call('POST', '/api/needs', { token: risp, body: { category: 'CAP_GLOVES', quantityNeeded: 15, urgency: 'MEDIUM', note: 'Smoke audit' } });
+const nid = newNeed.json?.data?._id;
+const edited = await call('PATCH', `/api/needs/${nid}`, { token: risp, body: { quantityNeeded: 18 } });
+const closed = await call('PATCH', `/api/needs/${nid}`, { token: risp, body: { status: 'CANCELLED' } });
+check('NGO creates, edits and closes a requirement', newNeed.status === 201 && edited.json?.data?.quantityNeeded === 18 && closed.json?.data?.status === 'CANCELLED', `${newNeed.status}/${edited.status}/${closed.status}`);
+
+// NGO: availability toggle blocks new offers
+const rispShelterId = (await call('GET', '/api/auth/me', { token: risp })).json?.data?.shelterId;
+const jacketNeed = (await needsOf(risp)).find((n) => n.category === 'JACKET' && ['OPEN', 'PARTIALLY_FULFILLED'].includes(n.status));
+const paused = await call('PATCH', `/api/shelters/${rispShelterId}`, { token: risp, body: { donationAvailability: 'PAUSED', availabilityNote: 'Store room full' } });
+const blocked = await call('POST', '/api/offers', { token: d3, body: { shelterId: rispShelterId, needRequestId: jacketNeed?._id, quantity: 4, condition: 'GOOD', dropOff: false, pickupArea: 'Paltan Bazaar', pickupAddress: 'Audit lane, Dehradun', pickupLocation: HOME, shareAddressConsent: true } });
+await call('PATCH', `/api/shelters/${rispShelterId}`, { token: risp, body: { donationAvailability: 'ACCEPTING' } });
+check('Availability toggle: paused NGO refuses offers (409)', paused.status === 200 && blocked.status === 409 && blocked.json?.error?.code === 'NGO_NOT_ACCEPTING', `${paused.status}/${blocked.status}`);
+
+// Offer, reject needs a reason
+const o1 = await call('POST', '/api/offers', { token: d3, body: { shelterId: rispShelterId, needRequestId: jacketNeed?._id, quantity: 4, condition: 'GOOD', pickupArea: 'Paltan Bazaar', pickupAddress: 'Audit lane, Dehradun', pickupLocation: HOME, shareAddressConsent: true } });
+const noReason = await call('POST', `/api/offers/${o1.json?.data?._id}/reject`, { token: risp, body: {} });
+const rej = await call('POST', `/api/offers/${o1.json?.data?._id}/reject`, { token: risp, body: { reason: 'Requirement already covered' } });
+check('NGO reject requires a reason; donor sees it', noReason.status === 400 && rej.status === 200 && rej.json?.data?.decisionReason === 'Requirement already covered', `${noReason.status}/${rej.status}`);
+
+// Reserved vs remaining: only confirmed receipt reduces what is still needed
+const before = (await needsOf(risp)).find((n) => n._id === jacketNeed._id);
+const o2 = (await call('POST', '/api/offers', { token: d3, body: { shelterId: rispShelterId, needRequestId: jacketNeed._id, quantity: 5, condition: 'GOOD', pickupArea: 'Paltan Bazaar', pickupAddress: 'Audit lane 2, Dehradun', pickupLocation: HOME, shareAddressConsent: true } })).json?.data;
+const pendingView = (await call('GET', `/api/offers/${o2._id}`, { token: risp })).json?.data;
+const shownName = (pendingView?.donor?.name || '').replace(/^\[Seed\]\s*/, '');
+check('NGO privacy: exact address and full donor name hidden before acceptance', pendingView && pendingView.pickupAddress === undefined && shownName && !shownName.includes(' '), pendingView?.donor?.name);
+await call('POST', `/api/offers/${o2._id}/accept`, { token: risp, body: {} });
+const afterAccept = (await needsOf(risp)).find((n) => n._id === jacketNeed._id);
+check('Accept reserves, fulfilled unchanged', afterAccept.reservedQty === before.reservedQty + 5 && afterAccept.fulfilledQty === before.fulfilledQty, `reserved ${before.reservedQty}->${afterAccept.reservedQty}, fulfilled ${before.fulfilledQty}->${afterAccept.fulfilledQty}`);
+const from2 = new Date(Date.now() + 2 * 3600e3);
+await call('POST', `/api/offers/${o2._id}/schedule`, { token: risp, body: { from: from2, to: new Date(from2.getTime() + 3600e3) } });
+const v1id = (await call('GET', '/api/auth/me', { token: v1 })).json?.data?._id;
+await call('POST', `/api/offers/${o2._id}/collector`, { token: risp, body: { kind: 'VOLUNTEER', volunteerId: v1id } });
+const volSees = (await call('GET', `/api/offers/${o2._id}`, { token: v1 })).json?.data;
+const otherVol = await call('GET', `/api/offers/${o2._id}`, { token: vol });
+check('Volunteer sees address only while assigned; other volunteers get 404', Boolean(volSees?.pickupAddress) && volSees.handoverCode === undefined && otherVol.status === 404, `other=${otherVol.status}`);
+const code2 = (await call('GET', `/api/offers/${o2._id}`, { token: d3 })).json?.data?.handoverCode;
+await call('POST', `/api/offers/${o2._id}/collect`, { token: v1, body: { code: code2 } });
+const volAfter = (await call('GET', `/api/offers/${o2._id}`, { token: v1 })).json?.data;
+check('Address hidden from volunteer again after collection', volAfter && volAfter.pickupAddress === undefined, volAfter?.status);
+const tooMany = await call('POST', `/api/offers/${o2._id}/confirm`, { token: risp, body: { receivedQty: 9 } });
+const noNote = await call('POST', `/api/offers/${o2._id}/confirm`, { token: risp, body: { receivedQty: 3 } });
+await call('POST', `/api/offers/${o2._id}/confirm`, { token: risp, body: { receivedQty: 5 } });
+const afterConfirm = (await needsOf(risp)).find((n) => n._id === jacketNeed._id);
+check('Confirm: cannot exceed offered; fewer needs a note', tooMany.status === 400 && noNote.status === 400, `${tooMany.status}/${noNote.status}`);
+check('Confirmed receipt moves reserved -> fulfilled', afterConfirm.reservedQty === before.reservedQty && afterConfirm.fulfilledQty === before.fulfilledQty + 5, `reserved ${afterConfirm.reservedQty}, fulfilled ${afterConfirm.fulfilledQty}`);
+
+// Admin: verification queue, audit visibility, disputes
+const shelterList = (await call('GET', '/api/shelters?limit=50', { token: admin })).json?.data || [];
+const unverified = shelterList.find((x) => !x.verified);
+check('Admin sees unverified NGOs for review', Boolean(unverified), unverified?.name);
+const adminOffers = (await call('GET', '/api/offers?status=ACTION_REQUIRED', { token: admin })).json?.data || [];
+check('Admin sees escalated offers with the audit log', adminOffers.some((o) => o.auditLog?.length >= 3));
+const disp = await call('GET', '/api/offers/disputes', { token: admin });
+check('Admin dispute list loads', disp.status === 200);
+const forbidden = await call('GET', '/api/offers/disputes?status=OPEN', { token: v1 });
+check('RBAC: volunteer cannot open admin lists (403)', forbidden.status === 403, String(forbidden.status));
+
+// Auth: register (role-aware) and duplicate email
+const stamp = Date.now();
+const reg = await call('POST', '/api/auth/register', { body: { name: 'Audit Volunteer', email: `audit.${stamp}@example.test`, password: 'Audit-pass-123', role: 'VOLUNTEER' } });
+const dup = await call('POST', '/api/auth/register', { body: { name: 'Audit Volunteer', email: `audit.${stamp}@example.test`, password: 'Audit-pass-123', role: 'VOLUNTEER' } });
+const noAuth = await call('GET', '/api/offers');
+check('Register works; duplicate email 409; no token 401', reg.status === 201 && reg.json?.data?.user?.role === 'VOLUNTEER' && dup.status === 409 && noAuth.status === 401, `${reg.status}/${dup.status}/${noAuth.status}`);
+
 console.table(results);
 console.log(failures ? `${failures} check(s) FAILED` : 'All smoke checks passed');
 process.exit(failures ? 1 : 0);

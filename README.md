@@ -65,7 +65,7 @@ npm install
 npm run dev                 # http://localhost:5173
 
 # 4. Optional: end-to-end smoke check against the running stack (after a fresh seed)
-node scripts/smoke-e2e.mjs  # health, CORS, seeded logins, the 7-step offer lifecycle, certificate, escalation
+node scripts/smoke-e2e.mjs  # 39 checks: health, CORS, logins, 7-step lifecycle, certificate, escalation, NGO/volunteer/admin rules
 ```
 
 **Ports:** MongoDB 27017 · API 5000 (`/health`, `/api/health`: 200 when the database is connected, 503 otherwise) · web app 5173 (proxies `/api` to the API).
@@ -145,7 +145,7 @@ The suite has 148 tests covering:
 - Direct offers to NGOs: profile/availability/admin reject, radius and city discovery (verified only, matching ranks first), offer rules (availability, open requirement, condition, deadline, drop-off, consent, one open offer, photo bytes), privacy before/after acceptance, accept reserves and feeds allocation, reject/cancel reasons, concurrent accepts, needs saved before the feature
 - Direct-offer hand-over: slot rules, volunteer and staff collectors, donor code (wrong tries, lock, reissue, two submissions at once), address hidden again after collection, confirm fewer with a note, requirement and shelter stock updated, public certificate with initials only, missed window → donor decision, one extension, expiry releases the reservation, chat permissions
 - Trust (G3): one review per completed offer and one reply, hidden reviews leave the rating, one open problem report, admin correction updates offer/need/stock/certificate together, NGO-reported distributions take stock atomically, document type checks and limits, insights numbers
-- Failed pickups: volunteer/NGO reports, 3rd failure needs the donor, extension refused, nearest verified alternatives only, one last chance then straight back, change NGO opens a new pending offer and releases the old reservation, cancel, full audit trail
+- Failed pickups: the NGO cannot cancel while the donor decides; volunteer/NGO reports, 3rd failure needs the donor, extension refused, nearest verified alternatives only, one last chance then straight back, change NGO opens a new pending offer and releases the old reservation, cancel, full audit trail
 - GiveLoop seed: reservations equal accepted offers, demo states present, re-seeding is idempotent, public certificate + QR
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 

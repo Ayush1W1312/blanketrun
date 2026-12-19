@@ -57,7 +57,7 @@ export default function TrackingList({ views, now, clockOffset = 0, role, self =
               </p>
             )}
             {route && (
-              <a href={route} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-ember-600 hover:text-ember-700">
+              <a href={route} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-ember-700 hover:underline">
                 <Navigation className="h-3.5 w-3.5" aria-hidden /> Road directions to {v.status === 'ASSIGNED' ? 'pickup' : 'shelter'} (OpenStreetMap)
               </a>
             )}

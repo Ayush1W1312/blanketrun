@@ -155,7 +155,7 @@ function DetailModal({ id, onClose }) {
   return (
     <Modal open onClose={onClose} title={d ? `Bundle ${d.code}` : 'Bundle'} size="lg">
       {b.error && <ErrorState error={b.error} onRetry={b.reload} />}
-      {!d && !b.error && <p className="text-sm text-slate-500">Loading…</p>}
+      {!d && !b.error && <div role="status" className="space-y-2"><span className="sr-only">Loading…</span><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-3/4" /><div className="skeleton h-4 w-2/3" /></div>}
       {d && (
         <div className="space-y-5 text-sm">
           <div className="flex flex-wrap items-center gap-3">

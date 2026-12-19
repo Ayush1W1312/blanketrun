@@ -43,7 +43,7 @@ export default function DonorDashboard() {
         ) : needsUrgentDecision(o) ? (
           <button type="button" onClick={() => setDeciding(o)} className="text-sm font-semibold text-red-700 hover:text-red-800">Decide now</button>
         ) : (
-          <Link to="/donor/offers" className="text-sm font-medium text-ember-600 hover:text-ember-700">Open</Link>
+          <Link to="/donor/offers" className="text-sm font-medium text-ember-700 hover:underline">Open</Link>
         ),
     },
   ];
@@ -80,7 +80,7 @@ export default function DonorDashboard() {
         <p className="text-xs text-slate-500">Rows marked “Sample” are demo records created by the seed script (Dehradun NGOs). Your own offers appear alongside them.</p>
       )}
 
-      <Card title="Recent offers" bodyClassName="p-0" action={<Link to="/donor/offers" className="text-sm font-medium text-ember-600">View all</Link>}>
+      <Card title="Recent offers" bodyClassName="p-0" action={<Link to="/donor/offers" className="text-sm font-medium text-ember-700">View all</Link>}>
         {error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : (
