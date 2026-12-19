@@ -21,6 +21,7 @@ const { withTransaction } = require('../../shared/utils/transaction');
 const { latLng, distanceKm } = require('../../shared/utils/geo');
 const eventBus = require('../../shared/events/eventBus');
 const { deriveCode } = require('./handover');
+const env = require('../../config/env');
 
 const { EVENTS } = eventBus;
 const WINDOW_DAYS = 3;
@@ -116,9 +117,16 @@ async function loadFor(id, user, { lean = true } = {}) {
 }
 
 // ---------------------------------------------------------------- create
+/** True if donors may send this shelter an offer (same rule as discovery). */
+function canReceiveOffers(shelter) {
+  if (!shelter) return false;
+  if (shelter.verified) return true;
+  return !env.NGO_VERIFICATION_REQUIRED && !shelter.verificationRejectedReason;
+}
+
 async function create(body, user) {
   const shelter = await shelters.getShelterById(body.shelterId).catch(() => null);
-  if (!shelter || !shelter.verified) throw new ApiError(404, codes.NOT_FOUND, 'This NGO is not available');
+  if (!canReceiveOffers(shelter)) throw new ApiError(404, codes.NOT_FOUND, 'This NGO is not available');
   if (shelter.donationAvailability !== 'ACCEPTING') {
     throw new ApiError(409, codes.NGO_NOT_ACCEPTING, shelter.availabilityNote || 'This NGO is not accepting new donations right now');
   }

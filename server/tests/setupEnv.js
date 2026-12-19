@@ -8,3 +8,5 @@ process.env.QR_SECRET = 'test-qr-secret-0123456789abcdefghijklmnopq';
 process.env.WEATHER_MODE = 'off';
 process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.SEED_DEFAULT_PASSWORD = 'Seed-test-password-123';
+// Most suites check the strict rule; offers-open.test.js overrides this to 'false' (the current default).
+process.env.NGO_VERIFICATION_REQUIRED = 'true';
