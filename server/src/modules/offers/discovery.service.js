@@ -98,13 +98,14 @@ async function ngos({ lat, lng, radiusKm, city, category, condition }) {
   const reqs = await requirementsFor(inScope.map(({ s }) => s._id));
   const items = inScope
     .map(({ s }) => card(s, reqs.get(String(s._id)) || [], origin, { category, condition }))
+    // Ranking: NGOs whose open requirements match the donor's item first, then those accepting
+    // donations with open requirements. With a location, nearer beats more urgent; by city, urgency first.
     .sort(
       (a, b) =>
         (category || condition ? (b.matchingRequirements > 0) - (a.matchingRequirements > 0) : 0) ||
         AVAILABILITY_RANK[a.donationAvailability] - AVAILABILITY_RANK[b.donationAvailability] ||
         (b.openRequirements > 0) - (a.openRequirements > 0) ||
-        b.topUrgency - a.topUrgency ||
-        (a.distanceKm ?? 0) - (b.distanceKm ?? 0),
+        (origin ? (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || b.topUrgency - a.topUrgency : b.topUrgency - a.topUrgency || 0),
     );
   const ratings = await trust.ratingsFor(items.map((i) => i.id));
   for (const i of items) i.rating = ratings[i.id] || { average: null, count: 0 };

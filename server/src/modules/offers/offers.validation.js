@@ -73,8 +73,21 @@ const confirmBody = z
   .object({ receivedQty: z.number().int().min(0).max(10000), note: z.string().trim().min(3).max(300).optional() })
   .strict();
 const decisionBody = z
-  .object({ action: z.enum(['EXTEND', 'CANCEL', 'GIVE_ELSEWHERE']), reason: z.string().trim().min(3).max(300).optional() })
-  .strict();
+  .object({
+    action: z.enum(['EXTEND', 'CANCEL', 'GIVE_ELSEWHERE', 'FINAL_CHANCE', 'CHANGE_NGO']),
+    reason: z.string().trim().min(3).max(300).optional(),
+    // CHANGE_NGO only: the other NGO and its requirement for the same item
+    shelterId: objectId.optional(),
+    needRequestId: objectId.optional(),
+  })
+  .strict()
+  .superRefine((b, ctx) => {
+    if (b.action === 'CHANGE_NGO') {
+      if (!b.shelterId) ctx.addIssue({ code: 'custom', path: ['shelterId'], message: 'Choose the NGO' });
+      if (!b.needRequestId) ctx.addIssue({ code: 'custom', path: ['needRequestId'], message: 'Choose the requirement' });
+    }
+  });
+const pickupFailedBody = z.object({ reason: z.string().trim().min(3, 'Say briefly what happened').max(300) }).strict();
 const messageBody = z.object({ text: z.string().trim().min(1, 'Type a message').max(1000) }).strict();
 const certificateParams = z.object({ no: z.string().regex(/^BR-[0-9A-F]{10}$/, 'Not a certificate number') });
 const emptyBody = z.object({}).strict();
@@ -95,5 +108,5 @@ const insightsQuery = z.object({ shelterId: objectId.optional() }).strict();
 module.exports = {
   reviewBody, replyBody, reviewParams, reviewListQuery, disputeBody, disputeParams, disputeListQuery, resolveBody, insightsQuery, reasonBodyOnly: reasonBody,
   createBody, reasonBody, acceptBody, listQuery, photoParams, discoverQuery,
-  slotBody, collectorBody, codeBody, confirmBody, decisionBody, messageBody, certificateParams, emptyBody,
+  slotBody, collectorBody, codeBody, confirmBody, decisionBody, pickupFailedBody, messageBody, certificateParams, emptyBody,
 };

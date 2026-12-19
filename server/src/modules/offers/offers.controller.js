@@ -4,6 +4,8 @@ const service = require('./offers.service');
 const discovery = require('./discovery.service');
 const fulfilment = require('./fulfilment.service');
 const trust = require('./trust.service');
+const QRCode = require('qrcode');
+const env = require('../../config/env');
 const ApiError = require('../../shared/utils/ApiError');
 const codes = require('../../shared/utils/codes');
 
@@ -29,9 +31,17 @@ module.exports = {
   collect: async (req, res) => ok(res, await fulfilment.collect(req.params.id, req.body, req.user)),
   confirm: async (req, res) => ok(res, await fulfilment.confirm(req.params.id, req.body, req.user)),
   decide: async (req, res) => ok(res, await fulfilment.decide(req.params.id, req.body, req.user)),
+  pickupFailed: async (req, res) => ok(res, await fulfilment.pickupFailed(req.params.id, req.body, req.user)),
+  alternatives: async (req, res) => ok(res, await fulfilment.alternatives(req.params.id, req.user)),
   messages: async (req, res) => ok(res, await fulfilment.messages(req.params.id, req.user)),
   postMessage: async (req, res) => created(res, await fulfilment.postMessage(req.params.id, req.body, req.user)),
   certificate: async (req, res) => ok(res, await fulfilment.certificate(req.params.no)),
+  certificateQr: async (req, res) => {
+    const cert = await fulfilment.certificate(req.params.no); // 404 for unknown numbers
+    const origin = env.CLIENT_URL.split(',')[0].trim().replace(/\/$/, '');
+    const svg = await QRCode.toString(`${origin}/certificates/${cert.certificateNo}`, { type: 'svg', margin: 1, width: 160, color: { dark: '#0b1f3a', light: '#ffffff' } });
+    res.set('Cache-Control', 'public, max-age=86400').type('image/svg+xml').send(svg);
+  },
   review: async (req, res) => created(res, await trust.createReview(req.params.id, req.body, req.user)),
   replyReview: async (req, res) => ok(res, await trust.replyReview(req.params.id, req.body, req.user)),
   reviews: async (req, res) => {

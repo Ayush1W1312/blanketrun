@@ -43,6 +43,11 @@ export const OFFER_STATUS_LABEL = {
   CANCELLED: 'Cancelled',
   EXPIRED: 'Expired',
 };
+// After this many unsuccessful pickups the donor decides (mirror of MAX_FAILED_PICKUPS on the server).
+export const MAX_FAILED_PICKUPS = 3;
+/** Label for an offer status that also reflects why a decision is needed. */
+export const offerStatusLabel = (o) => (o.status === 'ACTION_REQUIRED' && o.actionReason === 'FAILED_PICKUPS' ? 'Pickup delayed · action required' : OFFER_STATUS_LABEL[o.status]);
+export const needsUrgentDecision = (o) => o.status === 'ACTION_REQUIRED' && (o.actionReason === 'FAILED_PICKUPS' || (o.failedPickupAttempts || 0) >= MAX_FAILED_PICKUPS);
 export const OFFER_OPEN_STATUS = ['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'COLLECTED', 'ACTION_REQUIRED'];
 export const OFFER_CANCELLABLE_STATUS = ['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'ACTION_REQUIRED'];
 

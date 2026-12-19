@@ -194,22 +194,30 @@ function registerSubscribers() {
   eventBus.on(EVENTS.OFFER_EXTENDED, async (p) => {
     await notify([p.by === 'DONOR' ? p.ngoUserId : p.donorId], {
       type: EVENTS.OFFER_EXTENDED,
-      title: 'Collection window extended',
-      message: `The collection window now ends ${when(p.windowEndsAt)}.`,
+      title: p.finalChance ? 'Donor gave one last chance' : 'Collection window extended',
+      message: p.finalChance
+        ? `After 3 failed pickups the donor allowed one final attempt. Reschedule and collect by ${when(p.windowEndsAt)}; another failure goes back to the donor.`
+        : `The collection window now ends ${when(p.windowEndsAt)}.`,
       link: p.by === 'DONOR' ? '/shelter/offers' : '/donor/offers',
     });
   });
   eventBus.on(EVENTS.OFFER_ACTION_REQUIRED, async (p) => {
     await notify([p.donorId], {
       type: EVENTS.OFFER_ACTION_REQUIRED,
-      title: 'Your offer needs a decision',
-      message: `The collection window for your ${LABEL[p.category]} to ${p.shelterName} ended. Choose what to do by ${when(p.decisionDueAt)}.`,
+      title: p.reason === 'FAILED_PICKUPS' ? 'Urgent: pickup failed 3 times' : 'Your offer needs a decision',
+      message:
+        p.reason === 'FAILED_PICKUPS'
+          ? `${p.shelterName} could not collect your ${LABEL[p.category]} after ${p.attempts} attempts. Choose another NGO, give one last chance, or cancel by ${when(p.decisionDueAt)}.`
+          : `The collection window for your ${LABEL[p.category]} to ${p.shelterName} ended. Choose what to do by ${when(p.decisionDueAt)}.`,
       link: '/donor/offers',
     });
     await notify([p.ngoUserId], {
       type: EVENTS.OFFER_ACTION_REQUIRED,
-      title: 'Collection window ended',
-      message: `The ${LABEL[p.category]} offer was not handed over in time. The donor will decide what to do.`,
+      title: p.reason === 'FAILED_PICKUPS' ? 'Pickup failed 3 times' : 'Collection window ended',
+      message:
+        p.reason === 'FAILED_PICKUPS'
+          ? `The ${LABEL[p.category]} offer could not be collected after ${p.attempts} attempts. The donor will decide what to do; nothing moves automatically.`
+          : `The ${LABEL[p.category]} offer was not handed over in time. The donor will decide what to do.`,
       link: '/shelter/offers',
     });
   });

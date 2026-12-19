@@ -8,7 +8,10 @@
  * then parts in seed/parts/*.js:
  *   supply.js (M1): 100 verified blankets + jackets/caps, 1 pending donation, needs
  *   history.js: 9 completed deliveries over the last 30 days (trend + impact)
+ *   giveloop.js: 3 verified Dehradun NGOs and donor 1's direct offers in every state
+ *                (certificates, live hand-over code, pending, 3 failed pickups)
  */
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const env = require('../config/env');
 const { connectDB, disconnectDB } = require('../config/db');
@@ -19,6 +22,7 @@ const { hashPassword } = require('../modules/auth');
 const { CATEGORIES } = require('../shared/utils/constants');
 const seedSupply = require('./parts/supply');
 const seedHistory = require('./parts/history');
+const seedGiveLoop = require('./parts/giveloop');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -30,11 +34,24 @@ const SHELTERS = [
   { key: 'D', name: '[Seed] Shelter D - Rohini Community Shelter (unverified)', address: 'Rohini Sector 3, Delhi', lng: 77.1025, lat: 28.7041, peopleServed: 60, daysSince: null, urgency: 'MEDIUM', verified: false },
 ];
 
-/** Drops the connected database and seeds it. Returns the seeded accounts. Used by main() and by tests. */
-async function seedDatabase() {
-  if (!env.SEED_DEFAULT_PASSWORD || env.SEED_DEFAULT_PASSWORD.length < 8) {
+/**
+ * The password for every seeded account: SEED_DEFAULT_PASSWORD from server/.env.
+ * Outside production only, a missing value falls back to a random one-off password that is
+ * printed once (never a fixed, guessable default). Production always requires the variable.
+ */
+function resolveSeedPassword() {
+  const configured = env.SEED_DEFAULT_PASSWORD;
+  if (configured && configured.length >= 8) return { password: configured, generated: false };
+  if (env.NODE_ENV === 'production') {
     throw new Error('Set SEED_DEFAULT_PASSWORD (at least 8 characters) in server/.env before seeding.');
   }
+  if (configured) throw new Error('SEED_DEFAULT_PASSWORD must be at least 8 characters.');
+  return { password: `Seed-${crypto.randomBytes(6).toString('base64url')}`, generated: true };
+}
+
+/** Drops the connected database and seeds it. Returns the seeded accounts. Used by main() and by tests. */
+async function seedDatabase() {
+  const seedPassword = resolveSeedPassword();
 
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
@@ -43,12 +60,12 @@ async function seedDatabase() {
   const Shelter = mongoose.model('Shelter');
   const Inventory = mongoose.model('Inventory');
 
-  const passwordHash = await hashPassword(env.SEED_DEFAULT_PASSWORD);
+  const passwordHash = await hashPassword(seedPassword.password);
   const mk = (name, email, role, extra = {}) => ({ name, email, role, passwordHash, isSeed: true, ...extra });
 
   const admin = await User.create(mk('[Seed] Admin', 'admin@seed.blanketrun', 'ADMIN'));
   const donors = await User.create([
-    mk('[Seed] Donor Aarav', 'donor1@seed.blanketrun', 'DONOR'),
+    mk('[Seed] Ayush Gusain', 'donor1@seed.blanketrun', 'DONOR'), // sample reference donor (certificates, failed pickup demo)
     mk('[Seed] Donor Meera', 'donor2@seed.blanketrun', 'DONOR'),
     mk('[Seed] Donor Kabir', 'donor3@seed.blanketrun', 'DONOR'),
   ]);
@@ -87,20 +104,28 @@ async function seedDatabase() {
   await Inventory.create(CATEGORIES.map((category) => ({ category })));
   await seedSupply({ admin, donors, shelters });
   await seedHistory({ admin, donors, volunteers, shelters });
+  const ngos = await seedGiveLoop({ admin, donors, volunteers, mk });
 
-  return { admin, donors, volunteers, shelters };
+  return { admin, donors, volunteers, shelters, ngos, seedPassword };
 }
 
 async function main() {
   await connectDB(env.MONGO_URI);
-  const { admin, donors, volunteers, shelters } = await seedDatabase();
+  const { admin, donors, volunteers, shelters, ngos, seedPassword } = await seedDatabase();
   /* eslint-disable no-console */
-  console.log('\nSeed complete (SAMPLE DATA). All accounts use SEED_DEFAULT_PASSWORD from server/.env.');
+  console.log('\nSeed complete (SAMPLE DATA). Re-running wipes and recreates everything (idempotent).');
+  if (seedPassword.generated) {
+    console.log(`SEED_DEFAULT_PASSWORD is not set, so this run generated a one-off password: ${seedPassword.password}`);
+    console.log('Add SEED_DEFAULT_PASSWORD=<your choice> to server/.env to keep one stable password across re-seeds.');
+  } else {
+    console.log('All accounts use SEED_DEFAULT_PASSWORD from server/.env.');
+  }
   console.table([
     { role: 'ADMIN', email: admin.email },
-    ...donors.map((u) => ({ role: 'DONOR', email: u.email })),
+    ...donors.map((u, i) => ({ role: 'DONOR', email: u.email, note: i === 0 ? 'Ayush Gusain: certificates, OTP, failed-pickup demo' : '' })),
     ...volunteers.map((u) => ({ role: 'VOLUNTEER', email: u.email, note: u.isAvailable ? 'available' : 'unavailable' })),
     ...shelters.map(({ key, user, shelter }) => ({ role: 'SHELTER', email: user.email, note: `Shelter ${key}${shelter.verified ? '' : ' (unverified)'}` })),
+    ...ngos.map(({ user, shelter }) => ({ role: 'SHELTER', email: user.email, note: shelter.name.replace('[Seed] ', '') })),
   ]);
   /* eslint-enable no-console */
 }

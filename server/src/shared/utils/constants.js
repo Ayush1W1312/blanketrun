@@ -28,6 +28,10 @@ const OFFER_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', '
 const OFFER_OPEN_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'COLLECTED', 'ACTION_REQUIRED']);
 // Can still be cancelled (nothing has been handed over yet).
 const OFFER_CANCELLABLE_STATUS = Object.freeze(['PENDING', 'ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED', 'ACTION_REQUIRED']);
+// Why an offer is waiting for the donor's decision.
+const OFFER_ACTION_REASONS = Object.freeze(['WINDOW_MISSED', 'FAILED_PICKUPS']);
+// After this many unsuccessful pickup attempts the donor must decide (never auto-reassigned).
+const MAX_FAILED_PICKUPS = 3;
 const DONATION_AVAILABILITY = Object.freeze(['ACCEPTING', 'PAUSED', 'NOT_ACCEPTING']);
 const ORGANIZATION_TYPES = Object.freeze(['NGO', 'TRUST', 'SOCIETY', 'SECTION_8_COMPANY', 'SHELTER_HOME', 'OTHER']);
 const REQUIREMENT_UNITS = Object.freeze(['pieces', 'pairs', 'sets']);
@@ -59,6 +63,8 @@ module.exports = {
   OFFER_STATUS,
   OFFER_OPEN_STATUS,
   OFFER_CANCELLABLE_STATUS,
+  OFFER_ACTION_REASONS,
+  MAX_FAILED_PICKUPS,
   DONATION_AVAILABILITY,
   ORGANIZATION_TYPES,
   REQUIREMENT_UNITS,

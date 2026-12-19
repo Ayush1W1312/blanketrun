@@ -99,12 +99,13 @@ function toView(offer, viewer) {
   if (viewer === 'VOLUNTEER') {
     delete o.statusHistory;
     delete o.flags;
+    delete o.auditLog;
   }
   return o;
 }
 
 const POPULATE = [
-  { path: 'shelterId', select: 'name city address location donationAvailability' },
+  { path: 'shelterId', select: 'name city address location donationAvailability verified' },
   { path: 'needRequestId', select: 'category quantityNeeded fulfilledQty reservedQty unit urgency deadline status' },
   { path: 'donorId', select: 'name' },
 ];
@@ -124,27 +125,44 @@ function canReceiveOffers(shelter) {
   return !env.NGO_VERIFICATION_REQUIRED && !shelter.verificationRejectedReason;
 }
 
-async function create(body, user) {
-  const shelter = await shelters.getShelterById(body.shelterId).catch(() => null);
+/** Checks that a donor may offer to this NGO requirement right now. Returns { shelter, need }. */
+async function checkTarget({ shelterId, needRequestId, condition, dropOff }, donorId) {
+  const shelter = await shelters.getShelterById(shelterId).catch(() => null);
   if (!canReceiveOffers(shelter)) throw new ApiError(404, codes.NOT_FOUND, 'This NGO is not available');
   if (shelter.donationAvailability !== 'ACCEPTING') {
     throw new ApiError(409, codes.NGO_NOT_ACCEPTING, shelter.availabilityNote || 'This NGO is not accepting new donations right now');
   }
-  const need = await needs.getNeedById(body.needRequestId);
+  const need = await needs.getNeedById(needRequestId);
   if (!need || !same(need.shelterId, shelter._id)) throw new ApiError(404, codes.NOT_FOUND, 'Requirement not found');
   if (!NEED_ACTIVE_STATUS.includes(need.status) || !need.acceptingOffers) throw new ApiError(409, codes.REQUIREMENT_CLOSED, 'This requirement is not open for offers');
   if (need.deadline && new Date(need.deadline) < new Date()) throw new ApiError(409, codes.REQUIREMENT_CLOSED, 'The deadline for this requirement has passed');
-  if (!need.acceptedConditions.includes(body.condition)) {
+  if (!need.acceptedConditions.includes(condition)) {
     throw new ApiError(400, codes.CONDITION_NOT_ACCEPTED, `This NGO accepts only: ${need.acceptedConditions.join(', ').toLowerCase()}`);
   }
-  if (body.dropOff && !need.dropOffAllowed) throw new ApiError(400, codes.VALIDATION_ERROR, 'This NGO does not accept drop-off for this requirement');
-  if (await Offer.exists({ donorId: user.id, needRequestId: need._id, status: { $in: [...OFFER_OPEN_STATUS] } })) {
+  if (dropOff && !need.dropOffAllowed) throw new ApiError(400, codes.VALIDATION_ERROR, 'This NGO does not accept drop-off for this requirement');
+  if (await Offer.exists({ donorId, needRequestId: need._id, status: { $in: [...OFFER_OPEN_STATUS] } })) {
     throw new ApiError(409, codes.OFFER_EXISTS, 'You already have an open offer for this requirement');
   }
+  return { shelter, need };
+}
+
+/** distanceKm + flags for an offer of `quantity` picked up at `pickup` ({lat,lng} or null). */
+function placement(shelter, need, quantity, pickup, dropOff) {
+  const dist = pickup ? distanceKm(pickup, latLng(shelter.location)) : null;
+  return {
+    distanceKm: dist,
+    flags: {
+      belowMinimum: quantity < (need.minOfferQty || 1),
+      outsideRadius: need.maxPickupKm != null && dist != null && !dropOff && dist > need.maxPickupKm,
+    },
+  };
+}
+
+async function create(body, user) {
+  const { shelter, need } = await checkTarget(body, user.id);
 
   const photos = decodePhotos(body.photos);
   const pickup = body.pickupLocation || null;
-  const dist = pickup ? distanceKm(pickup, latLng(shelter.location)) : null;
   const doc = {
     donorId: user.id,
     shelterId: shelter._id,
@@ -159,11 +177,7 @@ async function create(body, user) {
     pickupLocation: pickup ? { type: 'Point', coordinates: [pickup.lng, pickup.lat] } : undefined,
     shareAddressConsent: Boolean(body.shareAddressConsent),
     preferredSlots: body.preferredSlots || [],
-    distanceKm: dist,
-    flags: {
-      belowMinimum: body.quantity < (need.minOfferQty || 1),
-      outsideRadius: need.maxPickupKm != null && dist != null && !body.dropOff && dist > need.maxPickupKm,
-    },
+    ...placement(shelter, need, body.quantity, pickup, body.dropOff),
     status: 'PENDING',
     statusHistory: [{ status: 'PENDING', by: user.id, role: 'DONOR', note: 'Offer submitted' }],
   };
@@ -369,5 +383,5 @@ async function completedTotals(shelterId) {
 module.exports = {
   create, list, getById, getPhoto, accept, reject, cancel, completedTotals, WINDOW_DAYS,
   // shared with fulfilment.service.js
-  internals: { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, MAX_CODE_ATTEMPTS, DAY },
+  internals: { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, checkTarget, placement, MAX_CODE_ATTEMPTS, DAY },
 };

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const TOKEN_KEY = 'blanketrun.token';
+export const TOKEN_KEY = 'blanketrun.token';
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),

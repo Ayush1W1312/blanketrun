@@ -7,3 +7,6 @@ coverage/
 .DS_Store
 .vscode/
 scripts/.cache/
+
+# Local dev MongoDB data (server/local-mongo.cjs)
+server/.mongo-data/

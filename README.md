@@ -39,11 +39,14 @@ Modules talk only through each other's `index.js` exports and an in-process even
 
 ## Setup
 
-Prerequisites: Node.js 20+, and **either** Docker **or** a free MongoDB Atlas cluster.
+Prerequisites: Node.js 20+, and **either** Docker, a free MongoDB Atlas cluster, **or nothing else** (see "No Docker?" below).
 
 ```bash
 # 1. Database (single-node replica set on localhost:27017)
 docker compose up -d
+#    No Docker? `cd server && node local-mongo.cjs` runs a real MongoDB 7 replica set
+#    on 127.0.0.1:27017 (downloaded once by mongodb-memory-server; data kept in
+#    server/.mongo-data). Then use MONGO_URI=mongodb://127.0.0.1:27017/blanketrun?replicaSet=rs0
 #    Port 27017 already taken (e.g. a local MongoDB service)? Create a root .env with
 #    MONGO_HOST_PORT=27019 and in server/.env use
 #    MONGO_URI=mongodb://localhost:27019/blanketrun?directConnection=true
@@ -60,7 +63,16 @@ cd client
 cp .env.example .env        # optional: dev calls /api through the Vite proxy
 npm install
 npm run dev                 # http://localhost:5173
+
+# 4. Optional: end-to-end smoke check against the running stack (after a fresh seed)
+node scripts/smoke-e2e.mjs  # health, CORS, seeded logins, the 7-step offer lifecycle, certificate, escalation
 ```
+
+**Ports:** MongoDB 27017 · API 5000 (`/health`, `/api/health`: 200 when the database is connected, 503 otherwise) · web app 5173 (proxies `/api` to the API).
+
+**Several roles at once:** a browser profile holds one session (the token is in `localStorage`; if another tab logs in as someone else, open tabs follow it instead of mixing roles). To test Donor, NGO, Volunteer and Admin side by side, use a separate browser profile or private/Incognito window per role.
+
+**Live location:** "Use my live location" needs `localhost` or HTTPS. Phones on your Wi-Fi opening `http://<LAN-IP>:5173` cannot share location: use the city / area / PIN search or drop a pin instead. Map tiles and place search come from OpenStreetMap (free, no key).
 
 Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 
@@ -77,7 +89,7 @@ Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).to
 | `QR_TOKEN_TTL_HOURS` | | `24` | Pickup QR expiry |
 | `DELIVERY_OTP_TTL_MINUTES` | | `120` | Delivery code expiry |
 | `WEATHER_MODE` | | `live` | `live` or `off` (cold-wave boost) |
-| `SEED_DEFAULT_PASSWORD` | for seeding | | Password for all seeded accounts |
+| `SEED_DEFAULT_PASSWORD` | for seeding | | Password for all seeded accounts. Outside production, if it is unset, `npm run seed` generates a one-off random password and prints it once; production refuses to seed without it |
 | `COLLECTION_CENTRE_NAME` / `_LAT` / `_LNG` | | New Delhi | Map marker and pickup point |
 | `TRACKING_STALE_SECONDS` | | `90` | A shared location older than this shows as "last seen", not live |
 | `OFFER_SWEEP_SECONDS` | | `300` | How often missed direct-offer collection windows are checked (0 = off) |
@@ -88,14 +100,22 @@ The API refuses to start if a required variable is missing or invalid.
 
 ## Seed accounts (sample data)
 
-`npm run seed` creates clearly labelled sample data (`[Seed]` names, `isSeed: true`). Every account uses `SEED_DEFAULT_PASSWORD` from `server/.env`.
+`npm run seed` wipes the database and creates clearly labelled sample data (`[Seed]` names, `isSeed: true`); running it again gives the same result. Every account uses `SEED_DEFAULT_PASSWORD` from `server/.env` (emails are case-insensitive). In development builds the login page lists these accounts under "Demo accounts"; it never shows the password.
 
-| Role | Email |
-|---|---|
-| Admin | `admin@seed.blanketrun` |
-| Donors | `donor1@seed.blanketrun` … `donor3@seed.blanketrun` |
-| Volunteers | `volunteer1@…` … `volunteer4@seed.blanketrun` (3 is offline) |
-| Shelters | `sheltera@…`, `shelterb@…`, `shelterc@…` (verified, the allocation worked example), `shelterd@seed.blanketrun` (unverified) |
+| Role | Email | What it shows |
+|---|---|---|
+| Admin | `admin@seed.blanketrun` | Verification, allocation, trust & safety |
+| Donor | `donor1@seed.blanketrun` | **Ayush Gusain** (sample reference donor): 2 certificates, a live 6-digit hand-over code, a pending offer, and a pickup that failed 3 times (urgent decision) |
+| Donors | `donor2@…`, `donor3@seed.blanketrun` | Clean donors (the smoke check uses donor2) |
+| Volunteers | `volunteer1@…` … `volunteer4@seed.blanketrun` (3 is offline) | volunteer1 has an NGO pickup waiting for the donor's code |
+| Shelters (Delhi) | `sheltera@…`, `shelterb@…`, `shelterc@…` (verified, the allocation worked example), `shelterd@seed.blanketrun` (unverified) | Warehouse allocation flow |
+| NGOs (Dehradun) | `ngo.doon@…`, `ngo.rajpur@…`, `ngo.rispana@seed.blanketrun` (verified) | Direct offers: open jacket / sweater / caps requirements |
+
+Dehradun NGOs have no open blanket requirement on purpose, so the Delhi allocation worked example (A=43, B=6, C=51) stays exact.
+
+### Failed pickups (3 unsuccessful attempts)
+
+The NGO or its assigned volunteer reports each unsuccessful pickup (`POST /api/offers/:id/pickup-failed`). The offer goes back to the NGO to reschedule; on the 3rd failure it becomes **Pickup delayed · action required** and the donor chooses: **Change NGO** (the same items go as a new offer to another nearby verified NGO that needs them, which must accept), **Give one last chance** (once per offer; another failure comes straight back), or **Cancel** (the reservation is released). Nothing is ever reassigned automatically, and every report and decision is kept in the offer's activity log (who, role, reason, time).
 
 ## Testing
 
@@ -103,7 +123,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 144 tests covering:
+The suite has 148 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -125,6 +145,8 @@ The suite has 144 tests covering:
 - Direct offers to NGOs: profile/availability/admin reject, radius and city discovery (verified only, matching ranks first), offer rules (availability, open requirement, condition, deadline, drop-off, consent, one open offer, photo bytes), privacy before/after acceptance, accept reserves and feeds allocation, reject/cancel reasons, concurrent accepts, needs saved before the feature
 - Direct-offer hand-over: slot rules, volunteer and staff collectors, donor code (wrong tries, lock, reissue, two submissions at once), address hidden again after collection, confirm fewer with a note, requirement and shelter stock updated, public certificate with initials only, missed window → donor decision, one extension, expiry releases the reservation, chat permissions
 - Trust (G3): one review per completed offer and one reply, hidden reviews leave the rating, one open problem report, admin correction updates offer/need/stock/certificate together, NGO-reported distributions take stock atomically, document type checks and limits, insights numbers
+- Failed pickups: volunteer/NGO reports, 3rd failure needs the donor, extension refused, nearest verified alternatives only, one last chance then straight back, change NGO opens a new pending offer and releases the old reservation, cancel, full audit trail
+- GiveLoop seed: reservations equal accepted offers, demo states present, re-seeding is idempotent, public certificate + QR
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
 ## Demo

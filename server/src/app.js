@@ -8,6 +8,7 @@ const morgan = require('morgan');
 const env = require('./config/env');
 const { apiLimiter } = require('./shared/middleware/rateLimit');
 const { errorHandler, notFound } = require('./shared/middleware/errorHandler');
+const mongoose = require('mongoose');
 const { ok } = require('./shared/utils/response');
 
 const authModule = require('./modules/auth');
@@ -41,7 +42,15 @@ app.use(/^\/api\/shelters\/[0-9a-fA-F]{24}\/documents$/, express.json({ limit: '
 app.use(express.json({ limit: '100kb' }));
 if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-app.get('/api/health', (req, res) => ok(res, { status: 'ok', time: new Date().toISOString() }));
+// Liveness + database readiness. 503 while MongoDB is not connected, so orchestrators and smoke checks see it.
+const DB_STATE = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+const health = (req, res) => {
+  const db = DB_STATE[mongoose.connection.readyState] || 'unknown';
+  const up = db === 'connected';
+  ok(res, { status: up ? 'ok' : 'degraded', db, uptimeSeconds: Math.round(process.uptime()), time: new Date().toISOString() }, undefined, up ? 200 : 503);
+};
+app.get('/api/health', health);
+app.get('/health', health);
 
 app.use('/api', apiLimiter);
 app.use('/api/auth', authModule.router);

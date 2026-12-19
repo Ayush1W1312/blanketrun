@@ -36,6 +36,9 @@ router.post('/:id/code', requireRole('DONOR'), idBody(v.emptyBody), asyncHandler
 router.post('/:id/collect', requireRole('SHELTER', 'VOLUNTEER'), verifyLimiter, idBody(v.codeBody), asyncHandler(c.collect));
 router.post('/:id/confirm', requireRole('SHELTER'), idBody(v.confirmBody), asyncHandler(c.confirm));
 router.post('/:id/decision', requireRole('DONOR'), idBody(v.decisionBody), asyncHandler(c.decide));
+// Failed pickups: NGO or its volunteer reports an attempt; the donor sees alternatives after 3.
+router.post('/:id/pickup-failed', requireRole('SHELTER', 'VOLUNTEER'), idBody(v.pickupFailedBody), asyncHandler(c.pickupFailed));
+router.get('/:id/alternatives', requireRole('DONOR'), id, asyncHandler(c.alternatives));
 router.get('/:id/messages', parties, id, asyncHandler(c.messages));
 router.post('/:id/messages', requireRole('DONOR', 'SHELTER', 'VOLUNTEER'), idBody(v.messageBody), asyncHandler(c.postMessage));
 router.post('/:id/review', requireRole('DONOR'), idBody(v.reviewBody), asyncHandler(c.review));
@@ -54,5 +57,7 @@ discoverRouter.get('/ngos/:id', id, asyncHandler(c.ngo));
 // /api/public/certificates (no login: anyone can check a certificate number)
 const certificateRouter = express.Router();
 certificateRouter.get('/:no', apiLimiter, validate({ params: v.certificateParams }), asyncHandler(c.certificate));
+// QR code (SVG) that opens the public verification page for this certificate.
+certificateRouter.get('/:no/qr.svg', apiLimiter, validate({ params: v.certificateParams }), asyncHandler(c.certificateQr));
 
 module.exports = { router, discoverRouter, certificateRouter };

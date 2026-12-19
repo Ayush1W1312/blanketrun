@@ -47,6 +47,32 @@ describe('Seed data is internally consistent', () => {
   });
 });
 
+describe('GiveLoop seed data', () => {
+  test('reservations match accepted offers; demo states exist; seeding twice is idempotent', async () => {
+    await seedDatabase();
+    const first = await mongoose.model('Offer').countDocuments();
+    await seedDatabase();
+    const Offer = mongoose.model('Offer');
+    expect(await Offer.countDocuments()).toBe(first);
+    const offers = await Offer.find({ isSeed: true }).lean();
+    const needs = await mongoose.model('NeedRequest').find({ reservedQty: { $gt: 0 } }).lean();
+    for (const n of needs) {
+      const held = offers.filter((o) => String(o.needRequestId) === String(n._id)).reduce((s, o) => s + (o.reservedQty || 0), 0);
+      expect([String(n._id), n.reservedQty]).toEqual([String(n._id), held]);
+    }
+    const failed = offers.find((o) => o.actionReason === 'FAILED_PICKUPS');
+    expect(failed).toMatchObject({ status: 'ACTION_REQUIRED', failedPickupAttempts: 3 });
+    expect(failed.auditLog).toHaveLength(3);
+    const certs = offers.filter((o) => o.certificateNo);
+    expect(certs).toHaveLength(2);
+    const donor = await mongoose.model('User').findById(certs[0].donorId).lean();
+    expect(donor.name).toBe('[Seed] Ayush Gusain');
+    const res = await request(app).get(`/api/public/certificates/${certs[0].certificateNo}`).expect(200);
+    expect(res.body.data).toMatchObject({ donor: 'A. G.', sample: true });
+    await request(app).get(`/api/public/certificates/${certs[0].certificateNo}/qr.svg`).expect(200).expect('Content-Type', /svg/);
+  });
+});
+
 describe('Analytics', () => {
   test('admin only; public impact needs no login and exposes no personal data', async () => {
     const donor = await createUser('DONOR');
@@ -68,8 +94,10 @@ describe('Analytics', () => {
 
     const o = await get('/api/analytics/overview', token);
     expect(o.donations).toEqual({ PENDING: 1, VERIFIED: 12, REJECTED: 0 });
-    expect(o.shelters).toEqual({ verified: 3, pending: 1 });
-    expect(o.needs).toEqual({ active: 4, unitsOutstanding: 210, sheltersWithNeeds: 3 });
+    // Delhi worked example (3 verified + 1 pending) plus the 3 verified Dehradun GiveLoop NGOs.
+    expect(o.shelters).toEqual({ verified: 6, pending: 1 });
+    // Delhi: 4 needs / 210 units; Dehradun: 6 open requirements / 180 units still to receive.
+    expect(o.needs).toEqual({ active: 10, unitsOutstanding: 390, sheltersWithNeeds: 6 });
     expect(o.delivered).toEqual({ items: 155, deliveries: 9, shelters: 2 });
     expect(o.bundles).toMatchObject({ CONFIRMED: 9, onTheWay: 0 });
     expect(o.stock).toEqual({ available: 155, reserved: 0, distributed: 155 });
@@ -86,9 +114,12 @@ describe('Analytics', () => {
     await request(app).get('/api/analytics/distribution-trend?days=500').set(bearer(token)).expect(400);
 
     const demand = await get('/api/analytics/shelter-demand', token);
-    expect(demand.map((d) => [d.name.replace(/^\[Seed\] Shelter (\w).*/, '$1'), d.needed, d.fulfilled, d.onTheWay, d.stillNeeded])).toEqual([
+    expect(demand.map((d) => [d.name.replace(/^\[Seed\] Shelter (\w).*/, '$1').replace(/^\[Seed\] (\w+).*/, '$1'), d.needed, d.fulfilled, d.onTheWay, d.stillNeeded])).toEqual([
       ['C', 100, 0, 0, 100],
       ['A', 80, 0, 0, 80],
+      ['Doon', 70, 0, 0, 70],
+      ['Rajpur', 65, 10, 0, 55],
+      ['Rispana', 55, 0, 0, 55],
       ['B', 30, 0, 0, 30],
     ]);
   });

@@ -11,9 +11,19 @@
  * ACTION_REQUIRED and the donor decides (extend if still possible, cancel, or give
  * elsewhere). Nothing ever moves to another NGO automatically. Undecided after
  * 3 days -> EXPIRED. The reservation on the requirement is released on every exit.
+ *
+ * Failed pickups: the NGO or its collector reports each unsuccessful attempt (the offer goes
+ * back to ACCEPTED so the NGO can reschedule). At MAX_FAILED_PICKUPS (3) the offer becomes
+ * ACTION_REQUIRED (reason FAILED_PICKUPS) and the donor chooses: change NGO (a new PENDING
+ * offer to another NGO that needs the same item, which that NGO must accept), give one last
+ * chance (once per offer; a further failure comes straight back to the donor), or cancel.
+ * Every report and decision is written to the offer's auditLog and statusHistory.
  */
+const mongoose = require('mongoose');
 const Offer = require('./offer.model');
 const OfferMessage = require('./offerMessage.model');
+const OfferPhoto = require('./offerPhoto.model');
+const discovery = require('./discovery.service');
 const shelters = require('../shelters');
 const needs = require('../needs');
 const users = require('../users');
@@ -22,16 +32,19 @@ const codes = require('../../shared/utils/codes');
 const { withTransaction } = require('../../shared/utils/transaction');
 const eventBus = require('../../shared/events/eventBus');
 const { codeMatches, newCertificateNo } = require('./handover');
+const { MAX_FAILED_PICKUPS } = require('../../shared/utils/constants');
+const { latLng } = require('../../shared/utils/geo');
 const base = require('./offers.service');
 
 const { EVENTS } = eventBus;
-const { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, MAX_CODE_ATTEMPTS, DAY } = base.internals;
+const { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, checkTarget, placement, MAX_CODE_ATTEMPTS, DAY } = base.internals;
 const EXTENSION_DAYS = 2;
 const DECISION_DAYS = 3;
 const IN_WINDOW = ['ACCEPTED', 'PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'];
 const CLOSED = ['REJECTED', 'CANCELLED', 'EXPIRED'];
 
 const history = (status, user, role, note) => ({ status, by: user ? user.id : null, role, note });
+const audit = (action, user, role, reason, extra = {}) => ({ action, by: user ? user.id : null, role, reason, at: new Date(), ...extra });
 
 async function ngoOffer(id, user) {
   const shelterId = ownShelterId(user);
@@ -77,6 +90,9 @@ async function schedule(id, { from, to }, user, now = new Date()) {
 async function extendInternal(offer, user, role, now) {
   if (offer.extensionUsed) throw new ApiError(409, codes.EXTENSION_USED, 'The collection window was already extended once');
   if (![...IN_WINDOW, 'ACTION_REQUIRED'].includes(offer.status)) throw await stateError(offer._id);
+  if (offer.status === 'ACTION_REQUIRED' && offer.actionReason === 'FAILED_PICKUPS') {
+    throw new ApiError(409, codes.INVALID_OFFER_STATE, 'After repeated failed pickups choose another NGO, give one last chance, or cancel');
+  }
   const start = Math.max(now.getTime(), new Date(offer.windowEndsAt || now).getTime());
   const windowEndsAt = new Date(start + EXTENSION_DAYS * DAY);
   const resume = offer.status === 'ACTION_REQUIRED' ? offer.resumeStatus || 'ACCEPTED' : offer.status;
@@ -84,8 +100,8 @@ async function extendInternal(offer, user, role, now) {
     { _id: offer._id, status: offer.status, extensionUsed: false },
     {
       $set: { windowEndsAt, extensionUsed: true, status: resume, actionRequiredAt: null, decisionDueAt: null },
-      $unset: { resumeStatus: 1 },
-      $push: { statusHistory: history(resume, user, role, `Window extended by ${EXTENSION_DAYS} days`) },
+      $unset: { resumeStatus: 1, actionReason: 1 },
+      $push: { statusHistory: history(resume, user, role, `Window extended by ${EXTENSION_DAYS} days`), auditLog: audit('EXTEND', user, role, `Window extended by ${EXTENSION_DAYS} days`) },
     },
     { returnDocument: 'after' },
   );
@@ -202,8 +218,126 @@ async function confirm(id, { receivedQty, note }, user, now = new Date()) {
   return base.getById(id, user);
 }
 
-// ---------------------------------------------------------------- donor decision after a missed window
-async function decide(id, { action, reason }, user, now = new Date()) {
+// ---------------------------------------------------------------- failed pickup attempts
+/** NGO (own offer) or the assigned volunteer: the pickup did not happen. Never moves the items anywhere. */
+async function pickupFailed(id, { reason }, user, now = new Date()) {
+  const offer = await Offer.findById(id).lean();
+  const viewer = offer && roleOf(offer, user);
+  if (!viewer || !['SHELTER', 'VOLUNTEER'].includes(viewer)) throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
+  if (offer.dropOff) throw new ApiError(400, codes.VALIDATION_ERROR, 'The donor drops these items off; there is no pickup to report');
+  if (!['PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(offer.status)) throw await stateError(id, 'scheduled for pickup');
+  const attempt = (offer.failedPickupAttempts || 0) + 1;
+  const escalate = attempt >= MAX_FAILED_PICKUPS;
+  const next = escalate ? 'ACTION_REQUIRED' : 'ACCEPTED';
+  const decisionDueAt = escalate ? new Date(now.getTime() + DECISION_DAYS * DAY) : null;
+  const set = escalate
+    ? { status: next, actionReason: 'FAILED_PICKUPS', resumeStatus: 'ACCEPTED', actionRequiredAt: now, decisionDueAt, codeIssuedAt: null }
+    : { status: next, codeIssuedAt: null };
+  const note = `Pickup attempt ${attempt} unsuccessful: ${reason}${escalate ? '. Waiting for the donor to decide.' : '. The NGO will reschedule.'}`;
+  const res = await Offer.findOneAndUpdate(
+    { _id: id, status: offer.status, failedPickupAttempts: offer.failedPickupAttempts || 0 },
+    {
+      $set: set,
+      $inc: { failedPickupAttempts: 1 },
+      $unset: { pickupSlot: 1, collector: 1 },
+      $push: { statusHistory: history(next, user, viewer, note), auditLog: audit('PICKUP_FAILED', user, viewer, reason, { attempt }) },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!res) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This offer changed at the same time. Try again.');
+  if (escalate) {
+    const ngo = await ngoInfo(offer.shelterId);
+    eventBus.emit(EVENTS.OFFER_ACTION_REQUIRED, {
+      offerId: String(id), donorId: String(offer.donorId), ngoUserId: ngo.userId, shelterName: ngo.name, category: offer.category, decisionDueAt, reason: 'FAILED_PICKUPS', attempts: attempt,
+    });
+  }
+  // The volunteer is no longer the collector, so they only get a summary back.
+  if (viewer === 'VOLUNTEER') return { _id: String(id), status: res.status, failedPickupAttempts: res.failedPickupAttempts, released: true };
+  return base.getById(id, user);
+}
+
+/** Donor: verified NGOs near the pickup point that still need the same item (for "Change NGO"). */
+async function alternatives(id, user) {
+  const offer = await Offer.findOne({ _id: id, donorId: user.id }).lean();
+  if (!offer) throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
+  const origin = offer.pickupLocation ? latLng(offer.pickupLocation) : latLng((await shelters.getShelterById(offer.shelterId)).location);
+  const { items } = await discovery.ngos({ lat: origin.lat, lng: origin.lng, category: offer.category, condition: offer.condition });
+  const fits = (r) => r.openForOffers && r.category === offer.category && r.acceptedConditions.includes(offer.condition) && (!offer.dropOff || r.dropOffAllowed);
+  return items
+    .filter((n) => n.id !== String(offer.shelterId) && n.verified && n.donationAvailability === 'ACCEPTING')
+    .map((n) => ({ id: n.id, name: n.name, city: n.city, address: n.address, distanceKm: n.distanceKm, rating: n.rating, requirement: n.requirements.find(fits) || null }))
+    .filter((n) => n.requirement)
+    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+    .slice(0, 10);
+}
+
+/** Donor picked another NGO: closes this offer (releasing its reservation) and opens a new PENDING one there. */
+async function changeNgo(offer, { shelterId, needRequestId, reason }, user) {
+  if (same(shelterId, offer.shelterId)) throw new ApiError(400, codes.VALIDATION_ERROR, 'Choose a different NGO');
+  const { shelter, need } = await checkTarget({ shelterId, needRequestId, condition: offer.condition, dropOff: offer.dropOff }, user.id);
+  if (need.category !== offer.category) throw new ApiError(400, codes.VALIDATION_ERROR, 'Choose a requirement for the same item');
+  const oldNgo = await ngoInfo(offer.shelterId);
+  const why = reason || `Moved to ${shelter.name} after ${offer.failedPickupAttempts || 0} unsuccessful pickup attempts`;
+  const pickup = offer.pickupLocation ? latLng(offer.pickupLocation) : null;
+
+  const result = await withTransaction(async (session) => {
+    const newId = new mongoose.Types.ObjectId();
+    const before = await Offer.findOneAndUpdate(
+      { _id: offer._id, status: 'ACTION_REQUIRED' },
+      {
+        $set: { status: 'CANCELLED', cancelReason: why, cancelledBy: 'DONOR', reservedQty: 0, replacedByOfferId: newId, actionRequiredAt: null, decisionDueAt: null },
+        $unset: { resumeStatus: 1 },
+        $push: { statusHistory: history('CANCELLED', user, 'DONOR', `Donor chose another NGO: ${shelter.name}. ${why}`), auditLog: audit('CHANGE_NGO', user, 'DONOR', why) },
+      },
+      { session, returnDocument: 'before' },
+    );
+    if (!before) throw await stateError(offer._id, 'waiting for your decision');
+    if (before.reservedQty > 0) await needs.adjustReserved(before.needRequestId, -before.reservedQty, { session });
+    const [created] = await Offer.create(
+      [
+        {
+          _id: newId,
+          donorId: user.id,
+          shelterId: shelter._id,
+          needRequestId: need._id,
+          category: need.category,
+          quantity: before.quantity,
+          condition: before.condition,
+          description: before.description,
+          dropOff: before.dropOff,
+          pickupArea: before.pickupArea,
+          pickupAddress: before.pickupAddress,
+          pickupLocation: before.pickupLocation,
+          shareAddressConsent: before.shareAddressConsent,
+          preferredSlots: (before.preferredSlots || []).filter((sl) => sl.to > new Date()),
+          ...placement(shelter, need, before.quantity, pickup, before.dropOff),
+          status: 'PENDING',
+          replacesOfferId: before._id,
+          statusHistory: [{ status: 'PENDING', by: user.id, role: 'DONOR', note: `Offer moved here from ${oldNgo.name} by the donor` }],
+          auditLog: [audit('CHANGE_NGO', user, 'DONOR', why)],
+        },
+      ],
+      { session },
+    ).catch((err) => {
+      if (err.code === 11000) throw new ApiError(409, codes.OFFER_EXISTS, 'You already have an open offer for this requirement');
+      throw err;
+    });
+    const photos = await OfferPhoto.find({ offerId: before._id }).select('+data mime bytes').session(session).lean();
+    if (photos.length) {
+      const saved = await OfferPhoto.insertMany(photos.map((p) => ({ offerId: newId, mime: p.mime, data: p.data, bytes: p.bytes })), { session });
+      await Offer.updateOne({ _id: newId }, { $set: { photos: saved.map((p) => p._id) } }, { session });
+    }
+    return { before, created, oldNeed: before.reservedQty > 0 ? await needs.getNeedById(before.needRequestId, { session }) : null };
+  });
+
+  eventBus.emit(EVENTS.OFFER_CANCELLED, { offerId: String(offer._id), donorId: String(offer.donorId), ngoUserId: oldNgo.userId, shelterName: oldNgo.name, category: offer.category, by: 'DONOR', reason: why });
+  eventBus.emit(EVENTS.OFFER_CREATED, { offerId: String(result.created._id), donorId: String(user.id), shelterId: String(shelter._id), ngoUserId: String(shelter.adminUserId), category: need.category, quantity: result.created.quantity });
+  if (result.oldNeed) emitNeedChanged(result.oldNeed);
+  return result.created._id;
+}
+
+// ---------------------------------------------------------------- donor decision (missed window or failed pickups)
+async function decide(id, { action, reason, shelterId, needRequestId }, user, now = new Date()) {
   const offer = await Offer.findOne({ _id: id, donorId: user.id }).lean();
   if (!offer) throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
   if (offer.status !== 'ACTION_REQUIRED') throw await stateError(id, 'waiting for your decision');
@@ -211,7 +345,32 @@ async function decide(id, { action, reason }, user, now = new Date()) {
     await extendInternal(offer, user, 'DONOR', now);
     return base.getById(id, user);
   }
-  const text = reason || (action === 'GIVE_ELSEWHERE' ? 'Donor will give these items to another NGO' : 'Donor cancelled after the collection window ended');
+  if (action === 'FINAL_CHANCE') {
+    if (offer.actionReason !== 'FAILED_PICKUPS') throw new ApiError(409, codes.INVALID_OFFER_STATE, 'A last chance is only offered after repeated failed pickups');
+    if (offer.finalChanceUsed) throw new ApiError(409, codes.EXTENSION_USED, 'The last chance was already used. Choose another NGO or cancel.');
+    const windowEndsAt = new Date(Math.max(now.getTime(), new Date(offer.windowEndsAt || now).getTime()) + EXTENSION_DAYS * DAY);
+    const why = reason || 'Donor gave the NGO one last chance to collect';
+    const updated = await Offer.findOneAndUpdate(
+      { _id: id, status: 'ACTION_REQUIRED', finalChanceUsed: { $ne: true } },
+      {
+        $set: { status: 'ACCEPTED', finalChanceUsed: true, windowEndsAt, actionRequiredAt: null, decisionDueAt: null },
+        $unset: { resumeStatus: 1, actionReason: 1 },
+        $push: { statusHistory: history('ACCEPTED', user, 'DONOR', `${why}. Final attempt; collect by the new window end.`), auditLog: audit('FINAL_CHANCE', user, 'DONOR', why) },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This offer changed at the same time. Try again.');
+    const ngo = await ngoInfo(offer.shelterId);
+    eventBus.emit(EVENTS.OFFER_EXTENDED, { offerId: String(id), donorId: String(offer.donorId), ngoUserId: ngo.userId, by: 'DONOR', windowEndsAt, finalChance: true });
+    return base.getById(id, user);
+  }
+  if (action === 'CHANGE_NGO') {
+    if (!shelterId || !needRequestId) throw new ApiError(400, codes.VALIDATION_ERROR, 'Choose the NGO and its requirement');
+    const newId = await changeNgo(offer, { shelterId, needRequestId, reason }, user);
+    return { ...(await base.getById(newId, user)), replacedOfferId: String(id) };
+  }
+  const text = reason || (action === 'GIVE_ELSEWHERE' ? 'Donor will give these items to another NGO' : offer.actionReason === 'FAILED_PICKUPS' ? 'Donor cancelled after repeated failed pickups' : 'Donor cancelled after the collection window ended');
+  await Offer.updateOne({ _id: id, status: 'ACTION_REQUIRED' }, { $push: { auditLog: audit(action, user, 'DONOR', text) } });
   return base.cancel(id, { reason: text }, user);
 }
 
@@ -220,7 +379,7 @@ async function releaseAndClose(offer, status, note, now) {
   return withTransaction(async (session) => {
     const before = await Offer.findOneAndUpdate(
       { _id: offer._id, status: 'ACTION_REQUIRED', decisionDueAt: { $lte: now } },
-      { $set: { status, reservedQty: 0 }, $unset: { resumeStatus: 1 }, $push: { statusHistory: history(status, null, 'SYSTEM', note) } },
+      { $set: { status, reservedQty: 0 }, $unset: { resumeStatus: 1 }, $push: { statusHistory: history(status, null, 'SYSTEM', note), auditLog: audit('EXPIRED', null, 'SYSTEM', note) } },
       { session, returnDocument: 'before' },
     );
     if (!before) return null;
@@ -239,14 +398,14 @@ async function sweep(now = new Date()) {
     const res = await Offer.updateOne(
       { _id: o._id, status: o.status, windowEndsAt: { $lte: now } },
       {
-        $set: { status: 'ACTION_REQUIRED', resumeStatus: o.status, actionRequiredAt: now, decisionDueAt },
+        $set: { status: 'ACTION_REQUIRED', actionReason: 'WINDOW_MISSED', resumeStatus: o.status, actionRequiredAt: now, decisionDueAt },
         $push: { statusHistory: history('ACTION_REQUIRED', null, 'SYSTEM', 'Collection window ended before hand-over. Waiting for the donor to decide.') },
       },
     );
     if (res.modifiedCount === 1) {
       actionRequired += 1;
       const ngo = await ngoInfo(o.shelterId);
-      eventBus.emit(EVENTS.OFFER_ACTION_REQUIRED, { offerId: String(o._id), donorId: String(o.donorId), ngoUserId: ngo.userId, shelterName: ngo.name, category: o.category, decisionDueAt });
+      eventBus.emit(EVENTS.OFFER_ACTION_REQUIRED, { offerId: String(o._id), donorId: String(o.donorId), ngoUserId: ngo.userId, shelterName: ngo.name, category: o.category, decisionDueAt, reason: 'WINDOW_MISSED' });
     }
   }
   const undecided = await Offer.find({ status: 'ACTION_REQUIRED', decisionDueAt: { $lte: now } }).select('_id donorId shelterId category').lean();
@@ -314,7 +473,12 @@ async function certificate(no) {
     .join(' ');
   return {
     certificateNo: offer.certificateNo,
+    donationId: String(offer._id).slice(-8).toUpperCase(),
     issuedAt: offer.completedAt,
+    offeredQty: offer.quantity,
+    handover: offer.dropOff ? 'DROP_OFF' : 'CODE_VERIFIED',
+    collectedAt: offer.collectedAt || null,
+    sample: Boolean(offer.isSeed),
     donor: initials || 'A donor',
     ngo: { name: offer.shelterId?.name, city: offer.shelterId?.city || null, verified: Boolean(offer.shelterId?.verified) },
     category: offer.category,
@@ -324,4 +488,4 @@ async function certificate(no) {
   };
 }
 
-module.exports = { schedule, extend, collectorOptions, assignCollector, reissueCode, collect, confirm, decide, sweep, messages, postMessage, certificate, EXTENSION_DAYS, DECISION_DAYS };
+module.exports = { schedule, extend, collectorOptions, assignCollector, reissueCode, collect, confirm, decide, pickupFailed, alternatives, sweep, messages, postMessage, certificate, EXTENSION_DAYS, DECISION_DAYS };

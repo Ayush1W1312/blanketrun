@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../api/auth';
-import { setUnauthorizedHandler, tokenStore } from '../api/client';
+import { TOKEN_KEY, setUnauthorizedHandler, tokenStore } from '../api/client';
 import { stopForLogout } from '../lib/locationSharing';
 
 const AuthContext = createContext(null);
@@ -33,6 +33,30 @@ export function AuthProvider({ children }) {
       .catch(() => logout())
       .finally(() => setLoading(false));
   }, [logout]);
+
+  // One browser profile holds one session. If another tab logs in as someone else (or logs out),
+  // this tab follows at once instead of showing one role's page with another role's token.
+  // To test Donor, NGO, Volunteer and Admin side by side, use separate browser profiles or private windows.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== TOKEN_KEY && e.key !== null) return;
+      if (!tokenStore.get()) {
+        setUser(null);
+        return;
+      }
+      authApi
+        .me()
+        .then((u) => {
+          setUser((prev) => {
+            if (prev && (prev.id || prev._id) !== (u.id || u._id)) window.location.assign(HOME_BY_ROLE[u.role]);
+            return u;
+          });
+        })
+        .catch(() => setUser(null));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const login = useCallback(async (email, password) => {
     const { token, user: u } = await authApi.login({ email, password });

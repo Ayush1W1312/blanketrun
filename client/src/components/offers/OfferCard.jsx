@@ -1,10 +1,13 @@
 // One direct offer, as the donor or the NGO sees it. Actions are passed in by the page.
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Award, CalendarClock, ChevronDown, Clock, KeyRound, Lock, MapPin, Package, UserCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Award, CalendarClock, ChevronDown, Clock, KeyRound, Lock, MapPin, Package, TruckIcon, UserCheck } from 'lucide-react';
 import { Badge } from '../ui';
 import OfferPhotos from './OfferPhotos';
 import Stars from './Stars';
-import { CATEGORY_LABEL, CONDITION_LABEL, DISPUTE_REASON_LABEL, OFFER_STATUS_LABEL, fmtDate, fmtDateTime } from '../../lib/constants';
+import { CATEGORY_LABEL, CONDITION_LABEL, DISPUTE_REASON_LABEL, MAX_FAILED_PICKUPS, OFFER_STATUS_LABEL, fmtDate, fmtDateTime, offerStatusLabel } from '../../lib/constants';
+
+const AUDIT_LABEL = { PICKUP_FAILED: 'Pickup attempt failed', FINAL_CHANCE: 'Last chance given', CHANGE_NGO: 'Moved to another NGO', CANCEL: 'Cancelled', GIVE_ELSEWHERE: 'Giving elsewhere', EXTEND: 'Window extended', EXPIRED: 'Expired' };
+const ROLE_WORD = { DONOR: 'donor', SHELTER: 'NGO', VOLUNTEER: 'volunteer', ADMIN: 'admin', SYSTEM: 'system' };
 
 export default function OfferCard({ offer, viewer, actions }) {
   const need = offer.needRequestId || {};
@@ -22,7 +25,10 @@ export default function OfferCard({ offer, viewer, actions }) {
             {viewer === 'SHELTER' ? `From ${offer.donor?.name || 'a donor'}` : `To ${shelter.name || 'NGO'}`} · sent {fmtDate(offer.createdAt)}
           </p>
         </div>
-        <Badge status={offer.status}>{OFFER_STATUS_LABEL[offer.status]}</Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {offer.isSeed && <Badge tone="neutral">Sample</Badge>}
+          <Badge status={offer.status}>{offerStatusLabel(offer)}</Badge>
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -38,6 +44,11 @@ export default function OfferCard({ offer, viewer, actions }) {
         {offer.pickupSlot && !['COMPLETED', 'CANCELLED', 'EXPIRED'].includes(offer.status) && (
           <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />{offer.dropOff ? 'Drop-off' : 'Pickup'}: {fmtDateTime(offer.pickupSlot.from)} – {fmtDateTime(offer.pickupSlot.to)}</span>
         )}
+        {offer.failedPickupAttempts > 0 && !['COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED'].includes(offer.status) && (
+          <span className="inline-flex items-center gap-1 font-medium text-red-700"><TruckIcon className="h-3.5 w-3.5" aria-hidden />Unsuccessful pickups: {offer.failedPickupAttempts} of {MAX_FAILED_PICKUPS}{offer.finalChanceUsed ? ' (last chance given)' : ''}</span>
+        )}
+        {offer.replacesOfferId && <span className="inline-flex items-center gap-1"><ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />Moved here by the donor from another NGO</span>}
+        {offer.replacedByOfferId && <span className="inline-flex items-center gap-1"><ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />The donor moved these items to another NGO</span>}
         {offer.collector && ['COLLECTOR_ASSIGNED', 'COLLECTED'].includes(offer.status) && (
           <span className="inline-flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" aria-hidden />Collector: {offer.collector.name}{offer.collector.kind === 'STAFF' ? ' (NGO staff)' : ' (volunteer)'}{viewer === 'DONOR' && offer.collector.phone ? ` · ${offer.collector.phone}` : ''}</span>
         )}
@@ -55,7 +66,12 @@ export default function OfferCard({ offer, viewer, actions }) {
       {offer.status === 'COLLECTOR_ASSIGNED' && offer.codeLocked && (
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">The code was entered wrongly 5 times and is locked. {viewer === 'DONOR' ? 'Get a new code below.' : 'Ask the donor to open the offer and get a new code.'}</p>
       )}
-      {offer.status === 'ACTION_REQUIRED' && (
+      {offer.status === 'ACTION_REQUIRED' && offer.actionReason === 'FAILED_PICKUPS' && (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          Urgent: the pickup failed {offer.failedPickupAttempts} times. {viewer === 'DONOR' ? `Choose another NGO, give one last chance, or cancel by ${fmtDateTime(offer.decisionDueAt)}.` : 'The donor decides what happens next. Nothing moves to another NGO automatically.'}
+        </p>
+      )}
+      {offer.status === 'ACTION_REQUIRED' && offer.actionReason !== 'FAILED_PICKUPS' && (
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
           The collection window ended before hand-over. {viewer === 'DONOR' ? `Choose what to do by ${fmtDateTime(offer.decisionDueAt)}; otherwise the offer expires.` : 'The donor decides what happens next. Nothing moves to another NGO automatically.'}
         </p>
@@ -63,7 +79,11 @@ export default function OfferCard({ offer, viewer, actions }) {
       {offer.status === 'COMPLETED' && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
           <span><strong>{offer.receivedQty}</strong> of {offer.quantity} received by the NGO{offer.receivedNote ? ` · ${offer.receivedNote}` : ''}</span>
-          {offer.certificateNo && <Link to={`/certificates/${offer.certificateNo}`} className="inline-flex items-center gap-1 font-medium text-emerald-900 hover:underline"><Award className="h-3.5 w-3.5" aria-hidden />Certificate {offer.certificateNo}</Link>}
+          {offer.certificateNo && (
+            <Link to={viewer === 'DONOR' ? `/donor/certificates?no=${offer.certificateNo}` : `/certificates/${offer.certificateNo}`} className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 font-semibold text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100">
+              <Award className="h-3.5 w-3.5" aria-hidden />View certificate
+            </Link>
+          )}
         </div>
       )}
 
@@ -123,6 +143,16 @@ export default function OfferCard({ offer, viewer, actions }) {
             <div>
               <p className="text-xs font-medium text-slate-600">Donor's preferred times</p>
               <ul className="mt-1 text-xs text-slate-600">{offer.preferredSlots.map((s) => <li key={s.from}>{fmtDateTime(s.from)} – {fmtDateTime(s.to)}</li>)}</ul>
+            </div>
+          )}
+          {offer.auditLog?.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-slate-600">Activity log</p>
+              <ol className="mt-1 space-y-1 border-l-2 border-red-100 pl-3 text-xs text-slate-600">
+                {offer.auditLog.map((e, i) => (
+                  <li key={i}><span className="font-medium text-navy-900">{AUDIT_LABEL[e.action] || e.action}{e.attempt ? ` #${e.attempt}` : ''}</span> · by {ROLE_WORD[e.role] || 'system'} · {fmtDateTime(e.at)}{e.reason ? ` · ${e.reason}` : ''}</li>
+                ))}
+              </ol>
             </div>
           )}
           {offer.statusHistory?.length > 0 && (

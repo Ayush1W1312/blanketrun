@@ -1,6 +1,6 @@
 'use strict';
 const mongoose = require('mongoose');
-const { CATEGORIES, CONDITIONS, OFFER_STATUS, OFFER_OPEN_STATUS } = require('../../shared/utils/constants');
+const { CATEGORIES, CONDITIONS, OFFER_STATUS, OFFER_OPEN_STATUS, OFFER_ACTION_REASONS } = require('../../shared/utils/constants');
 const { pointSchema, statusHistorySchema, hideFields, intMin } = require('../../shared/utils/schemas');
 
 const historySchema = statusHistorySchema(OFFER_STATUS);
@@ -66,6 +66,28 @@ const offerSchema = new mongoose.Schema(
     resumeStatus: { type: String, enum: OFFER_STATUS, default: undefined },
     actionRequiredAt: { type: Date, default: null },
     decisionDueAt: { type: Date, default: null },
+    actionReason: { type: String, enum: OFFER_ACTION_REASONS, default: undefined },
+    // Pickup attempts the collector reported as unsuccessful. At MAX_FAILED_PICKUPS the donor decides.
+    failedPickupAttempts: { type: Number, default: 0, min: 0, validate: Number.isInteger },
+    finalChanceUsed: { type: Boolean, default: false }, // "give one last chance": once per offer
+    // Donor moved these items to another NGO: links between the old and the new offer.
+    replacedByOfferId: { type: mongoose.Schema.Types.ObjectId, ref: 'Offer', default: null },
+    replacesOfferId: { type: mongoose.Schema.Types.ObjectId, ref: 'Offer', default: null },
+    // Audit trail of escalation events and decisions: who, what, why, when.
+    auditLog: {
+      type: [
+        {
+          action: { type: String, required: true }, // PICKUP_FAILED | FINAL_CHANCE | CHANGE_NGO | CANCEL | EXTEND | GIVE_ELSEWHERE
+          by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+          role: String,
+          reason: { type: String, trim: true, maxlength: 300 },
+          attempt: Number,
+          at: { type: Date, default: Date.now },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     statusHistory: { type: [historySchema], default: [] },
     isSeed: { type: Boolean, default: false },
   },

@@ -16,7 +16,11 @@ export const offersApi = {
   newCode: (id) => request({ method: 'POST', url: `/offers/${id}/code`, data: {} }).then((r) => r.data),
   collect: (id, code) => request({ method: 'POST', url: `/offers/${id}/collect`, data: { code } }).then((r) => r.data),
   confirm: (id, receivedQty, note) => request({ method: 'POST', url: `/offers/${id}/confirm`, data: note ? { receivedQty, note } : { receivedQty } }).then((r) => r.data),
-  decide: (id, action, reason) => request({ method: 'POST', url: `/offers/${id}/decision`, data: reason ? { action, reason } : { action } }).then((r) => r.data),
+  decide: (id, action, reason, extra = {}) => request({ method: 'POST', url: `/offers/${id}/decision`, data: { action, ...(reason ? { reason } : {}), ...extra } }).then((r) => r.data),
+  /** Failed pickups: NGO or its volunteer reports an unsuccessful attempt. */
+  pickupFailed: (id, reason) => request({ method: 'POST', url: `/offers/${id}/pickup-failed`, data: { reason } }).then((r) => r.data),
+  /** Donor: verified NGOs near the pickup point that need the same item. */
+  alternatives: (id) => request({ method: 'GET', url: `/offers/${id}/alternatives` }).then((r) => r.data),
   messages: (id) => request({ method: 'GET', url: `/offers/${id}/messages` }).then((r) => r.data),
   sendMessage: (id, text) => request({ method: 'POST', url: `/offers/${id}/messages`, data: { text } }).then((r) => r.data),
   // G3: trust

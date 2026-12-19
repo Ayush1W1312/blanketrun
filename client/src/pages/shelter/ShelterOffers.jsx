@@ -1,7 +1,7 @@
 // Shelter/NGO: review direct offers from donors. Accepting reserves the quantity against the requirement.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, Reply, UserPlus, X, XCircle } from 'lucide-react';
+import { AlertOctagon, CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, Reply, TruckIcon, UserPlus, X, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
@@ -65,6 +65,7 @@ export default function ShelterOffers() {
   const [rejecting, setRejecting] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const [dialog, setDialog] = useState(null); // { kind, offer }
+  const [failing, setFailing] = useState(null);
   const status = TABS.find((t) => t.key === tab).status;
   const { data, error, loading, reload } = useAsync(() => offersApi.list({ page, limit: 10, status }), [tab, page]);
 
@@ -91,6 +92,7 @@ export default function ShelterOffers() {
     if (inWindow && !o.extensionUsed) b.push(<Button key="ext" size="sm" variant="ghost" icon={CalendarPlus} onClick={async () => { try { await offersApi.extend(o._id); toast.success('Window extended by 2 days'); reload(); } catch (err) { toast.error(err); } }}>Extend 2 days</Button>);
     if (inWindow) b.push(<Button key="slot" size="sm" variant="outline" icon={CalendarClock} onClick={open('schedule')}>{o.pickupSlot ? 'Change slot' : o.dropOff ? 'Set drop-off time' : 'Schedule pickup'}</Button>);
     if (inWindow && !o.dropOff) b.push(<Button key="col" size="sm" variant={o.status === 'COLLECTOR_ASSIGNED' ? 'outline' : 'primary'} icon={UserPlus} onClick={open('collector')}>{o.collector ? 'Change collector' : 'Assign collector'}</Button>);
+    if (!o.dropOff && ['PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status)) b.push(<Button key="fail" size="sm" variant="ghost" icon={TruckIcon} onClick={() => setFailing(o)}>Pickup failed</Button>);
     if (o.status === 'COLLECTOR_ASSIGNED' && o.collector?.kind === 'STAFF') b.push(<Button key="code" size="sm" icon={KeyRound} onClick={open('code')}>Enter donor's code</Button>);
     if (o.status === 'COLLECTED' || (o.dropOff && ['ACCEPTED', 'PICKUP_SCHEDULED'].includes(o.status))) b.push(<Button key="conf" size="sm" icon={ClipboardCheck} onClick={open('confirm')}>Confirm received</Button>);
     return b.length ? b : null;
@@ -120,6 +122,20 @@ export default function ShelterOffers() {
       {dialog?.kind === 'collector' && <CollectorModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'code' && <CodeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'confirm' && <ConfirmModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {failing && (
+        <ReasonModal
+          title={`Report pickup attempt ${(failing.failedPickupAttempts || 0) + 1} as unsuccessful?`}
+          label={(failing.failedPickupAttempts || 0) + 1 >= 3 ? 'What happened? This is the 3rd failed attempt: the donor will be asked to decide (change NGO, last chance or cancel).' : 'What happened? The donor sees this. You can then reschedule.'}
+          confirmLabel="Report failed pickup"
+          presets={['Donor not at home', 'Donor unreachable on phone', 'Address could not be found', 'Our vehicle was unavailable']}
+          onClose={() => setFailing(null)}
+          onSubmit={async (reason) => {
+            await offersApi.pickupFailed(failing._id, reason);
+            toast.success('Failed attempt recorded');
+            reload();
+          }}
+        />
+      )}
       {accepting && <AcceptModal offer={accepting} onClose={() => setAccepting(null)} onDone={reload} />}
       {rejecting && (
         <ReasonModal

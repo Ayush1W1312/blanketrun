@@ -19,6 +19,7 @@ import FindNgos from './pages/donor/FindNgos';
 import NgoProfile from './pages/donor/NgoProfile';
 import MakeOffer from './pages/donor/MakeOffer';
 import MyOffers from './pages/donor/MyOffers';
+import Certificates from './pages/donor/Certificates';
 
 import ShelterDashboard from './pages/shelter/ShelterDashboard';
 import ShelterProfile from './pages/shelter/ShelterProfile';
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="ngos/:id" element={<NgoProfile />} />
           <Route path="ngos/:id/offer/:needId" element={<MakeOffer />} />
           <Route path="offers" element={<MyOffers />} />
+          <Route path="certificates" element={<Certificates />} />
         </Route>
       </Route>
 

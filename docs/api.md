@@ -152,7 +152,9 @@ Privacy: the NGO sees the donor's first name only, never phone or email, and onl
 | ✅ | POST | `/offers/:id/code` | DONOR | `{}`: new code (after a lock) |
 | ✅ | POST | `/offers/:id/collect` | assigned VOLUNTEER, or SHELTER owner (staff collector) | `{ code }` (the donor's 6 digits; only the donor's view has `handoverCode`). Wrong → 400 `OTP_INVALID` with `attemptsLeft`; 5 wrong → 423 `OTP_LOCKED`. → `COLLECTED` |
 | ✅ | POST | `/offers/:id/confirm` | SHELTER owner | `{ receivedQty (0…offered), note? }` (note required if fewer). One transaction: releases the reservation, `fulfilledQty += receivedQty`, shelter stock and last delivery, certificate number if > 0 → `COMPLETED` |
-| ✅ | POST | `/offers/:id/decision` | DONOR | `{ action: EXTEND \| CANCEL \| GIVE_ELSEWHERE, reason? }`, only in `ACTION_REQUIRED` |
+| ✅ | POST | `/offers/:id/decision` | DONOR | `{ action: EXTEND \| CANCEL \| GIVE_ELSEWHERE \| FINAL_CHANCE \| CHANGE_NGO, reason?, shelterId?, needRequestId? }`, only in `ACTION_REQUIRED`. After failed pickups (`actionReason: FAILED_PICKUPS`): `FINAL_CHANCE` once (409 `EXTENSION_USED` after), `CHANGE_NGO` needs `shelterId` + `needRequestId` of the same item (new `PENDING` offer; old one `CANCELLED` with `replacedByOfferId`), `EXTEND` refused |
+| ✅ | POST | `/offers/:id/pickup-failed` | SHELTER owner, assigned VOLUNTEER | `{ reason }`. From `PICKUP_SCHEDULED`/`COLLECTOR_ASSIGNED`: increments `failedPickupAttempts`, clears slot, collector and code, back to `ACCEPTED`; the 3rd failure sets `ACTION_REQUIRED` (`actionReason: FAILED_PICKUPS`). Logged in `auditLog` |
+| ✅ | GET | `/offers/:id/alternatives` | DONOR owner | Verified, accepting NGOs (excluding the current one) with an open requirement for the same item and condition, nearest first |
 | ✅ | GET / POST | `/offers/:id/messages` | parties (admin read-only) | `{ text }` ≤ 1000. Read-only once rejected/cancelled/expired. NGO and collector see the donor's first name only |
 | ✅ | GET | `/public/certificates/:no` | public (rate-limited) | `{ certificateNo, issuedAt, donor (initials), ngo: { name, city, verified }, category, condition, quantity }`. No contact details or address |
 
@@ -194,3 +196,11 @@ Every number is computed from the database at request time (no stored or hardcod
 | ✅ | GET | `/analytics/shelter-demand` | ADMIN | shelters with an active need, most still-needed first: `[{ shelterId, name, verified, needed, fulfilled, onTheWay, stillNeeded }]` |
 | ✅ | GET | `/analytics/distribution-trend` | ADMIN | `?days=7..90` (default 30) → `[{ date: "YYYY-MM-DD", quantity, deliveries }]`, confirmed deliveries per day, zero-filled |
 | ✅ | GET | `/public/impact` | public, `Cache-Control: public, max-age=30` | aggregates only, no names: `{ itemsDistributed, deliveriesConfirmed, sheltersServed, donors, byCategory: { [category]: quantity }, trend: [{ date, quantity }] (30 days), generatedAt }` |
+
+### Health and certificates (no login)
+
+| | Method | Path | Notes |
+|---|---|---|---|
+| ✅ | GET | `/health`, `/api/health` | `{ status, db, uptimeSeconds, time }`. 200 when MongoDB is connected, 503 otherwise |
+| ✅ | GET | `/api/public/certificates/:no` | Adds `donationId`, `offeredQty`, `handover` (`CODE_VERIFIED` \| `DROP_OFF`), `sample` |
+| ✅ | GET | `/api/public/certificates/:no/qr.svg` | QR code linking to the public verification page (`CLIENT_URL/certificates/:no`) |
