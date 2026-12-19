@@ -13,7 +13,7 @@ const shelters = require('../shelters');
 const users = require('../users');
 const ApiError = require('../../shared/utils/ApiError');
 const codes = require('../../shared/utils/codes');
-const { BUNDLE_PENDING_STATUS } = require('../../shared/utils/constants');
+const { BUNDLE_PENDING_STATUS, BUNDLE_IN_TRANSIT_STATUS } = require('../../shared/utils/constants');
 const { paginate } = require('../../shared/utils/response');
 const { withTransaction } = require('../../shared/utils/transaction');
 const eventBus = require('../../shared/events/eventBus');
@@ -464,11 +464,35 @@ async function pendingQtyByShelterAll() {
   return Object.fromEntries(rows.map((r) => [String(r._id), r.qty]));
 }
 
+/**
+ * Bundles a volunteer is carrying right now (ASSIGNED or PICKED_UP), for live tracking.
+ * Exactly one scope: { volunteerId } | { shelterId } | { donationIds } | { all: true }.
+ * Shelter (name, address, location) and volunteer (name only) are populated.
+ */
+async function listActiveDeliveries({ volunteerId, shelterId, donationIds, all } = {}) {
+  const filter = { status: { $in: [...BUNDLE_IN_TRANSIT_STATUS] }, volunteerId: { $ne: null } };
+  if (volunteerId) filter.volunteerId = oid(volunteerId);
+  else if (shelterId) filter.shelterId = oid(shelterId);
+  else if (donationIds) {
+    if (!donationIds.length) return [];
+    const ids = await DonationAttribution.distinct('bundleId', { donationId: { $in: donationIds.map(oid) } });
+    if (!ids.length) return [];
+    filter._id = { $in: ids };
+  } else if (!all) return [];
+  return Bundle.find(filter)
+    .select('code category quantity status shelterId volunteerId pickedUpAt updatedAt')
+    .populate('shelterId', 'name address location')
+    .populate('volunteerId', 'name')
+    .sort({ updatedAt: -1, _id: -1 })
+    .lean();
+}
+
 module.exports = {
   countByStatus,
   deliveredTotals,
   deliveryTrend,
   pendingQtyByShelterAll,
+  listActiveDeliveries,
   getPendingQtyByShelter,
   createReservedBundles,
   listByRun,

@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { donationsApi } from '../../api/donations';
 import useAsync from '../../lib/useAsync';
 import { fmtDate, itemsSummary, sumItems } from '../../lib/constants';
+import LiveTrackingPanel from '../../components/tracking/LiveTrackingPanel';
 
 export default function DonorDashboard() {
   const { user } = useAuth();
@@ -37,6 +38,13 @@ export default function DonorDashboard() {
         <StatCard label="Items accepted" value={accepted} icon={CheckCircle2} tone="green" loading={loading} hint="Verified at the collection centre" />
         <StatCard label="Awaiting verification" value={pending} icon={Clock} tone="ember" loading={loading} />
       </div>
+      <LiveTrackingPanel
+        role="DONOR"
+        title="Your donations on the way"
+        subtitle="Follow the volunteer carrying your items until the shelter confirms delivery."
+        emptyTitle="Nothing on the road right now"
+        emptyMessage="When a volunteer is carrying a bundle that includes your items, you can follow it here live."
+      />
       <Card title="Recent donations" bodyClassName="p-0" action={<Link to="/donor/donations" className="text-sm font-medium text-ember-600">View all</Link>}>
         {error ? (
           <ErrorState error={error} onRetry={reload} />

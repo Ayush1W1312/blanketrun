@@ -95,5 +95,8 @@ Indexes: `code`, `status`, `volunteerId`, `shelterId`, `{ status, volunteerId }`
 ## verificationlogs (module: bundles)
 `bundleId` (indexed), `type` (`PICKUP`/`DELIVERY`), `actorId`, `success`, `reason`, `createdAt`. Every attempt, success or failure.
 
+## trackings (module: tracking)
+Latest shared position only, one row per `{ volunteerId, bundleId }` (unique index). `sharingEnabled`, `location` (GeoJSON Point, 2dsphere index), `latitude`, `longitude`, `accuracy` (metres), `lastUpdatedAt`. No GPS history: each update overwrites the row; stop clears the coordinates; confirm/cancel delete the rows; a TTL index on `updatedAt` removes anything untouched for 24 h.
+
 ## notifications (module: notifications)
 `userId`, `type`, `title`, `message`, `link`, `read`, `createdAt`. Compound index `{ userId: 1, read: 1, createdAt: -1 }`.

@@ -169,4 +169,9 @@ async function getDonorIds(donationIds) {
   return ids.map(String);
 }
 
-module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution, getDonorIds, countByStatus, countDonors };
+/** Ids of every donation made by this donor (any status). */
+async function listIdsByDonor(donorId) {
+  return Donation.distinct('_id', { donorId });
+}
+
+module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution, getDonorIds, listIdsByDonor, countByStatus, countDonors };

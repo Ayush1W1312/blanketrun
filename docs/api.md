@@ -103,6 +103,22 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 | ✅ | GET | `/bundles/:id/delivery-otp` | SHELTER owner, PICKED_UP | `{ otp, expiresAt, attemptsLeft }`. Same code on every call until it expires; a new one after expiry or lock. Only a hash is stored (the code is HMAC-derived from bundle id + expiry) |
 | ✅ | POST | `/bundles/:id/confirm-delivery` | assigned VOLUNTEER, rate limited | `{ otp }`. 5 attempts then 423 `OTP_LOCKED`. Errors 400 `OTP_INVALID` (`details.attemptsLeft`), 400 `OTP_EXPIRED`, 403 `WRONG_VOLUNTEER`. Success transaction: CONFIRMED, `distributeStock`, `applyNeedFulfillment`, `recordShelterDelivery`, stale runs |
 
+## Tracking (live volunteer location)
+Location sharing is **off by default**; only the volunteer can start it, and only while carrying a bundle (`ASSIGNED` or `PICKED_UP`). Access is decided on the server from current bundle state: a donor sees bundles containing items attributed to their donations, a shelter sees bundles coming to it, a volunteer sees their own tasks, an admin sees all bundles in transit. Anything else returns an empty list or 404. Visibility ends at once on confirm, cancel or unassign. Nothing is public.
+
+| | Method | Path | Auth | Body / response |
+|---|---|---|---|---|
+| ✅ | POST | `/tracking/start` | VOLUNTEER | `{}` → my-location. 409 `NO_ACTIVE_DELIVERY` if nothing is in transit |
+| ✅ | POST | `/tracking/update` | VOLUNTEER, 60 per 5 min | `{ lat, lng, accuracy? }` (strict: no volunteer or bundle ids accepted) → `{ sharing: true, activeDeliveries, lastUpdatedAt }`. With no delivery left → `{ sharing: false, reason: "NO_ACTIVE_DELIVERY" }` (the app stops). 409 `SHARING_NOT_STARTED` if sharing is off |
+| ✅ | POST | `/tracking/stop` | VOLUNTEER | `{}` → coordinates removed, viewers see `OFF` |
+| ✅ | GET | `/tracking/my-location` | VOLUNTEER | `{ sharing, state, location, lastUpdatedAt, activeDeliveries, staleAfterSeconds }` |
+| ✅ | GET | `/tracking/visible` | any role | `[view]` for every bundle this user may follow |
+| ✅ | GET | `/tracking/bundle/:bundleId` | any role | one `view`, or 404 |
+| ✅ | GET | `/tracking/stream` | any role, `Authorization` header | Server-Sent Events. `event: snapshot` with `{ views, serverTime }` on connect, on every relevant change and every 20 s. The client falls back to polling `/visible` every 15 s if the stream drops |
+
+`view` = `{ bundleId, code, category, quantity, status, pickup: { name, location }, shelter: { id, name, address (not for donors), location }, volunteer: { name (first name only for donors), sharing: LIVE | STALE | WAITING | OFF, location: { lat, lng, accuracy } | null, lastUpdatedAt }, distanceKm: { toShelter, toPickup } | null, staleAfterSeconds }`.
+`LIVE` = updated within `TRACKING_STALE_SECONDS` (default 90). `STALE` = older; shown as "last seen", never as live. `WAITING` = sharing on, no GPS fix yet. `OFF` = not sharing: no coordinates are returned. Pickup is the collection centre (where the QR is scanned); donor home addresses are never shown. Distances are straight-line, not road distances.
+
 ## Notifications (M4)
 | | Method | Path | Auth |
 |---|---|---|---|

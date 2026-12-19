@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../api/auth';
 import { setUnauthorizedHandler, tokenStore } from '../api/client';
+import { stopForLogout } from '../lib/locationSharing';
 
 const AuthContext = createContext(null);
 
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(tokenStore.get()));
 
   const logout = useCallback(() => {
+    stopForLogout(tokenStore.get());
     tokenStore.clear();
     setUser(null);
   }, []);

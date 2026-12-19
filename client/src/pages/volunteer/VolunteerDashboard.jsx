@@ -1,6 +1,6 @@
 // Owner: M4. Availability toggle is live (PATCH /api/users/me/availability).
 // Task counts come from the bundles API.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardCheck, History, Power, Truck } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
@@ -9,6 +9,10 @@ import { bundlesApi } from '../../api/bundles';
 import useAsync from '../../lib/useAsync';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/users';
+import SharingControl from '../../components/tracking/SharingControl';
+import LiveTrackingPanel from '../../components/tracking/LiveTrackingPanel';
+import { useTrackingFeed } from '../../lib/useTracking';
+import { stopIfIdle, useLocationSharing } from '../../lib/locationSharing';
 
 export default function VolunteerDashboard() {
   const { user, setUser } = useAuth();
@@ -23,6 +27,13 @@ export default function VolunteerDashboard() {
     ]);
     return { open: open.meta.total, mine: mine.meta.total, done: done.meta.total };
   }, []);
+
+  const feed = useTrackingFeed();
+  const sharing = useLocationSharing();
+  // Delivery confirmed or cancelled and nothing else in hand: stop sharing at once.
+  useEffect(() => {
+    if (feed.loaded && feed.views.length === 0) stopIfIdle();
+  }, [feed.loaded, feed.views.length]);
 
   const toggle = async () => {
     setSaving(true);
@@ -63,6 +74,16 @@ export default function VolunteerDashboard() {
         <Link to="/volunteer/my-tasks"><StatCard label="My active deliveries" value={counts.data?.mine ?? '-'} icon={Truck} loading={counts.loading} /></Link>
         <Link to="/volunteer/history"><StatCard label="Delivered" value={counts.data?.done ?? '-'} icon={History} tone="ice" loading={counts.loading} /></Link>
       </div>
+      <SharingControl activeCount={feed.loaded ? feed.views.length : undefined} />
+      <LiveTrackingPanel
+        role="VOLUNTEER"
+        feed={feed}
+        title="My delivery map"
+        subtitle="Pickup point, the shelter, and you. Only your own tasks are shown."
+        emptyTitle="No delivery in progress"
+        emptyMessage="Claim an open task. Its pickup point and shelter will appear here."
+        self={sharing.sharing ? sharing.lastFix : null}
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { sheltersApi } from '../../api/shelters';
 import { needsApi } from '../../api/needs';
 import { bundlesApi } from '../../api/bundles';
 import useAsync from '../../lib/useAsync';
+import LiveTrackingPanel from '../../components/tracking/LiveTrackingPanel';
 import { CATEGORY_LABEL, DEFAULT_MAP_CENTER, fmtDate } from '../../lib/constants';
 
 const URGENCY_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
@@ -130,6 +131,13 @@ export default function MapPage() {
           </Card>
         </div>
       </div>
+      <LiveTrackingPanel
+        role="ADMIN"
+        title="Live volunteers"
+        subtitle="Every bundle in transit, with the volunteer's shared location."
+        emptyTitle="No bundle in transit"
+        emptyMessage="Claimed and picked-up bundles appear here with their volunteer's location."
+      />
     </div>
   );
 }

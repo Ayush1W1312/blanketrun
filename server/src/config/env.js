@@ -16,6 +16,8 @@ const schema = z.object({
   DELIVERY_OTP_TTL_MINUTES: z.coerce.number().int().positive().default(120),
   WEATHER_MODE: z.enum(['live', 'off']).default('live'),
   // IANA time zone used to group analytics by day.
+  // A shared location older than this is shown as "last seen", never as live.
+  TRACKING_STALE_SECONDS: z.coerce.number().int().min(20).max(3600).default(90),
   ANALYTICS_TZ: z.string().min(1).default('Asia/Kolkata'),
   SEED_DEFAULT_PASSWORD: z.string().optional(),
   COLLECTION_CENTRE_NAME: z.string().default('BlanketRun Collection Centre'),

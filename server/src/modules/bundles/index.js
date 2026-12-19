@@ -29,4 +29,6 @@ module.exports = {
   deliveryTrend: service.deliveryTrend,
   /** () => { [shelterId]: qty } on the way, all categories */
   pendingQtyByShelterAll: service.pendingQtyByShelterAll,
+  /** ({ volunteerId } | { shelterId } | { donationIds } | { all: true }) => ASSIGNED/PICKED_UP bundles with shelter + volunteer name */
+  listActiveDeliveries: service.listActiveDeliveries,
 };

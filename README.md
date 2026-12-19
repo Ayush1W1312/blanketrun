@@ -12,7 +12,7 @@ In winter, shelters run short of blankets and warm clothing while donations sit 
 
 ## Solution
 
-Donation → admin verification → inventory → shelter needs → explainable allocation (admin approves) → atomic reservation into bundles → volunteer pickup with signed QR → shelter-confirmed delivery (OTP) → inventory and needs update automatically → donor sees the full timeline.
+Donation → admin verification → inventory → shelter needs → explainable allocation (admin approves) → atomic reservation into bundles → volunteer pickup with signed QR → shelter-confirmed delivery (OTP) → inventory and needs update automatically → donor sees the full timeline. While a bundle is on the road the volunteer can share their live location, which the shelter, the donors of those items and admins can follow on a map until delivery is confirmed.
 
 Four roles: **Donor**, **Admin**, **Shelter**, **Volunteer**.
 
@@ -31,6 +31,7 @@ React (Vite)  ──REST + JWT──▶  Express API (one app)  ──▶  Mongo
                                 ├─ modules/allocation                                          (M3)
                                 ├─ modules/bundles, notifications                              (M4)
                                 ├─ modules/analytics                                           (M2)
+                                ├─ modules/tracking (live location, Server-Sent Events)
                                 └─ shared/ (middleware, errors, transactions, event bus)
 ```
 
@@ -77,7 +78,9 @@ Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).to
 | `DELIVERY_OTP_TTL_MINUTES` | | `120` | Delivery code expiry |
 | `WEATHER_MODE` | | `live` | `live` or `off` (cold-wave boost) |
 | `SEED_DEFAULT_PASSWORD` | for seeding | | Password for all seeded accounts |
-| `COLLECTION_CENTRE_NAME` / `_LAT` / `_LNG` | | New Delhi | Map marker |
+| `COLLECTION_CENTRE_NAME` / `_LAT` / `_LNG` | | New Delhi | Map marker and pickup point |
+| `TRACKING_STALE_SECONDS` | | `90` | A shared location older than this shows as "last seen", not live |
+| `ANALYTICS_TZ` | | `Asia/Kolkata` | Time zone for analytics days |
 
 The API refuses to start if a required variable is missing or invalid.
 
@@ -98,7 +101,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 109 tests covering:
+The suite has 121 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -116,6 +119,7 @@ The suite has 109 tests covering:
 - Allocation runs: edit limits, approve (stock reserved, bundles, FIFO donor attribution), stale detection, 5 concurrent approvals (exactly one wins), two drafts racing for the same stock
 - Seed consistency: ledger sums equal inventory, history bundles fully attributed, the worked example still holds
 - Analytics: admin-only routes, overview/demand/trend numbers checked against the seed, public impact has no personal data
+- Live tracking: off by default, start/stop, strict updates (no posting for another volunteer), donor/shelter/volunteer/admin visibility, unrelated users see nothing, confirm/cancel/unassign end visibility, stale shown as stale, delivery works without sharing, SSE snapshots
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
 ## Demo
@@ -135,6 +139,7 @@ The suite has 109 tests covering:
 13. Donor: the bell shows "Your donation was delivered"; the donation timeline shows every step and where the items went. Admin: **Map** shows need and what is on the way.
 
 14. Admin: **Overview** shows live stat cards and charts (deliveries per day, stock by category, demand per shelter); each chart has **Show as table**. Public: **Home** and **Transparency** show live impact totals.
+15. Volunteer with a claimed task: **Dashboard** → **Start sharing location** (the browser asks for permission). The shelter's and the donor's dashboards show the volunteer live on a map; **Admin → Map** shows all live volunteers. **Stop sharing** or a confirmed delivery removes it everywhere.
 
 The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
 
@@ -149,17 +154,20 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 | 3 | Allocation engine, weather boost, transactional approval, double-approval tests | ✅ |
 | 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | ✅ |
 | 5 | Analytics, public impact, polish, end-to-end test, demo script | ✅ |
+| 6 | Live volunteer tracking with role-based visibility (SSE, polling fallback) | ✅ |
 
 ## Known limitations
 
 - Phone cameras can only scan QR codes over HTTPS or on localhost. On a plain-HTTP LAN address, use the "paste code" box on the scan page (admin copies the code text from the QR dialog).
 - Notifications are in-app only (bell, polled every 15 s). No SMS/email (no paid services).
 - Single collection centre.
+- Live tracking draws straight lines, not road routes (no free keyless routing API is reliable enough). Volunteers get an OpenStreetMap directions link instead.
+- Browsers only give GPS on HTTPS or localhost, the same as the camera. The stream hub is in-process, so it assumes one API instance.
 
 ## Future scope (not in the MVP)
 
 - AWS deployment (planned separately; the code is cloud-agnostic and fully env-configured)
 - LLM-based need parser (the rule-based parser sits behind a swappable `parseNeedMessage` interface)
-- Route optimisation for volunteers
+- Route optimisation and road routing for volunteers
 - SMS / email notifications
 - Multiple collection centres

@@ -21,6 +21,8 @@ const WEATHER_SOURCES = Object.freeze(['open-meteo', 'off', 'unavailable']);
 // No separate DELIVERED status: CONFIRMED means the shelter's OTP was verified.
 const BUNDLE_STATUS = Object.freeze(['RESERVED', 'ASSIGNED', 'PICKED_UP', 'CONFIRMED', 'CANCELLED']);
 const BUNDLE_PENDING_STATUS = Object.freeze(['RESERVED', 'ASSIGNED', 'PICKED_UP']);
+// A volunteer is on the way: the only states in which live location is shared.
+const BUNDLE_IN_TRANSIT_STATUS = Object.freeze(['ASSIGNED', 'PICKED_UP']);
 const VERIFICATION_TYPES = Object.freeze(['PICKUP', 'DELIVERY']);
 
 module.exports = {
@@ -40,5 +42,6 @@ module.exports = {
   WEATHER_SOURCES,
   BUNDLE_STATUS,
   BUNDLE_PENDING_STATUS,
+  BUNDLE_IN_TRANSIT_STATUS,
   VERIFICATION_TYPES,
 };

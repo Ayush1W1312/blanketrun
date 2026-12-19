@@ -24,7 +24,7 @@ To build a page, **replace the page file**. App.jsx already routes to it. To bui
 
 ## Integration functions (agreed signatures)
 
-Every module is implemented: inventory, needs, shelters, donations (Phase 2), allocation (Phase 3), bundles and notifications (Phase 4), analytics (Phase 5). Analytics is read-only and calls only the count/summary functions below, never another module's models. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+Every module is implemented: inventory, needs, shelters, donations (Phase 2), allocation (Phase 3), bundles and notifications (Phase 4), analytics (Phase 5), tracking (Phase 6). Analytics is read-only and calls only the count/summary functions below, never another module's models. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
 
 ### inventory (M1, implemented)
 | Function | Behaviour |
@@ -57,6 +57,7 @@ Every module is implemented: inventory, needs, shelters, donations (Phase 2), al
 | Function | Behaviour |
 |---|---|
 | `getDonorIds(donationIds)` | distinct donor ids (strings) |
+| `listIdsByDonor(donorId)` | ids of all of the donor's donations (tracking: donor visibility) |
 | `countByStatus()` | `{ PENDING, VERIFIED, REJECTED }` (analytics) |
 | `countDonors()` | distinct donors with at least one verified donation (analytics) |
 | `listVerifiedForAttribution(category, { session })` | verified donations oldest `verifiedAt` first: `[{ donationId, donorId, acceptedQty }]` |
@@ -80,6 +81,10 @@ Every module is implemented: inventory, needs, shelters, donations (Phase 2), al
 | `deliveredTotals()` | confirmed deliveries: `{ items, deliveries, shelters, byCategory: { [category]: qty } }` |
 | `deliveryTrend({ days, timezone, now })` | `[{ date, quantity, deliveries }]` per day, zero-filled, days grouped in `timezone` |
 | `pendingQtyByShelterAll()` | `{ [shelterId]: qty }` on the way across every category |
+| `listActiveDeliveries({ volunteerId } \| { shelterId } \| { donationIds } \| { all: true })` | `ASSIGNED`/`PICKED_UP` bundles with shelter (name, address, location) and volunteer name. Used by tracking to decide who may see what |
+
+### tracking (implemented)
+Live volunteer location. Uses only `bundles.listActiveDeliveries` and `donations.listIdsByDonor`; bundles never call tracking. `registerSubscribers()` (app.js) deletes a bundle's location on `bundle.confirmed` / `bundle.cancelled` and refreshes open streams on `bundle.claimed` / `bundle.pickedUp`. Unassign has no event, so every read also checks that the bundle is still in transit with the same volunteer. `tracking.stream.js` is an in-process SSE hub: each connection gets snapshots computed with its own user's permissions.
 
 ### analytics (M2, implemented)
 Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `publicImpact` are built only from the functions above. Exports `{ router, publicRouter }`; `publicRouter` serves `/api/public/impact`.

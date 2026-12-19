@@ -4,10 +4,11 @@ const codes = require('../utils/codes');
 
 const isTest = process.env.NODE_ENV === 'test';
 
-function limiter({ windowMs, max, message }) {
+function limiter({ windowMs, max, message, keyGenerator }) {
   return rateLimit({
     windowMs,
     limit: max,
+    ...(keyGenerator ? { keyGenerator } : {}),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip: () => isTest,
@@ -25,4 +26,7 @@ const verifyLimiter = limiter({ windowMs: 5 * 60 * 1000, max: 30, message: 'Too 
 /** Whole API safety net: 600 requests per minute per IP. */
 const apiLimiter = limiter({ windowMs: 60 * 1000, max: 600, message: 'Too many requests.' });
 
-module.exports = { authLimiter, verifyLimiter, apiLimiter };
+/** Live location updates: 60 per 5 minutes per volunteer (the app sends about one every 10-30 s). */
+const trackingLimiter = limiter({ windowMs: 5 * 60 * 1000, max: 60, message: 'Location updates are too frequent.', keyGenerator: (req) => `user:${req.user.id}` });
+
+module.exports = { authLimiter, verifyLimiter, apiLimiter, trackingLimiter };

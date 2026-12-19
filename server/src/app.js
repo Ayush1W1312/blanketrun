@@ -20,6 +20,7 @@ const allocationModule = require('./modules/allocation');
 const bundlesModule = require('./modules/bundles');
 const notificationsModule = require('./modules/notifications');
 const analyticsModule = require('./modules/analytics');
+const trackingModule = require('./modules/tracking');
 
 const app = express();
 
@@ -50,9 +51,11 @@ app.use('/api/bundles', bundlesModule.router);
 app.use('/api/notifications', notificationsModule.router);
 app.use('/api/analytics', analyticsModule.router);
 app.use('/api/public', analyticsModule.publicRouter);
+app.use('/api/tracking', trackingModule.router);
 
 allocationModule.registerSubscribers();
 notificationsModule.registerSubscribers();
+trackingModule.registerSubscribers();
 
 app.use(notFound);
 app.use(errorHandler);

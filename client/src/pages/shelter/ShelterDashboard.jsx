@@ -9,6 +9,7 @@ import { bundlesApi } from '../../api/bundles';
 import useAsync from '../../lib/useAsync';
 import { CATEGORIES, CATEGORY_LABEL, fmtDate } from '../../lib/constants';
 import useMyShelter from './useMyShelter';
+import LiveTrackingPanel from '../../components/tracking/LiveTrackingPanel';
 
 export default function ShelterDashboard() {
   const { data: shelter, loading, error, reload } = useMyShelter();
@@ -61,6 +62,13 @@ export default function ShelterDashboard() {
         <StatCard label="Items still needed" value={outstanding} icon={ClipboardList} tone="ember" loading={needs.loading} />
         <StatCard label="Last delivery" value={shelter.lastDeliveryAt ? fmtDate(shelter.lastDeliveryAt) : 'None yet'} icon={Home} tone="ice" />
       </div>
+      <LiveTrackingPanel
+        role="SHELTER"
+        title="Volunteers coming to you"
+        subtitle="Live position of volunteers carrying bundles to your shelter, until you confirm delivery."
+        emptyTitle="No volunteer on the way"
+        emptyMessage="Once a volunteer claims a bundle for your shelter, you can follow them here."
+      />
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <Card title="Open needs" bodyClassName="p-0">
           {needs.error ? <ErrorState error={needs.error} onRetry={needs.reload} /> : (
