@@ -1,4 +1,8 @@
-// Owner: M2. Explains the allocation algorithm (docs/allocation.md) in plain language.
+// Owner: M2. Explains the allocation algorithm (docs/allocation.md) in plain language,
+// with live aggregate impact from /api/public/impact.
+import ImpactNumbers, { useImpact } from '../../components/ImpactNumbers';
+import TrendChart from '../../components/charts/TrendChart';
+import { CATEGORY_LABEL } from '../../lib/constants';
 const FACTORS = [
   { key: 'S', name: 'Shortage', weight: '35%', text: 'Unmet need compared with the number of people the shelter serves. 0% coverage scores highest.' },
   { key: 'P', name: 'Scale', weight: '30%', text: 'How large this shelter’s unmet need is compared with the largest unmet need right now.' },
@@ -7,6 +11,7 @@ const FACTORS = [
 ];
 
 export default function Transparency() {
+  const { data: impact } = useImpact();
   return (
     <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight text-navy-900">How BlanketRun decides who gets what</h1>
@@ -40,6 +45,20 @@ export default function Transparency() {
         <li>Stock is reserved atomically: the same blanket can never be promised to two shelters.</li>
         <li>Delivery counts only when the shelter confirms it with a one-time code.</li>
       </ul>
+
+      {impact && (
+        <section className="mt-14 space-y-6">
+          <h2 className="text-xl font-semibold text-navy-900">Impact so far</h2>
+          <ImpactNumbers impact={impact} />
+          {Object.keys(impact.byCategory).length > 0 && (
+            <p className="text-sm text-slate-600">
+              {Object.entries(impact.byCategory).map(([c, q]) => `${q} ${CATEGORY_LABEL[c].toLowerCase()}`).join(' · ')}
+            </p>
+          )}
+          <TrendChart rows={impact.trend} title="Deliveries, last 30 days" subtitle="Items confirmed by shelters each day" />
+          <p className="text-xs text-slate-500">Aggregate numbers only. No names or personal details are published.</p>
+        </section>
+      )}
     </div>
   );
 }

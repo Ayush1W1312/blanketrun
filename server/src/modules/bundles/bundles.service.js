@@ -414,7 +414,61 @@ async function getDonationTimeline(donationId) {
   return entries.sort((a, b) => new Date(a.at) - new Date(b.at));
 }
 
+// ---------------------------------------------------------------------------
+// Aggregates for analytics (read-only)
+// ---------------------------------------------------------------------------
+
+/** Counts per status, every status present (0 when none). */
+async function countByStatus() {
+  const rows = await Bundle.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]);
+  const out = { RESERVED: 0, ASSIGNED: 0, PICKED_UP: 0, CONFIRMED: 0, CANCELLED: 0 };
+  rows.forEach((r) => { out[r._id] = r.n; });
+  return out;
+}
+
+/** Confirmed deliveries: { items, deliveries, shelters, byCategory: { [category]: qty } } */
+async function deliveredTotals() {
+  const [totals] = await Bundle.aggregate([
+    { $match: { status: 'CONFIRMED' } },
+    { $group: { _id: null, items: { $sum: '$quantity' }, deliveries: { $sum: 1 }, shelters: { $addToSet: '$shelterId' } } },
+  ]);
+  const byCat = await Bundle.aggregate([{ $match: { status: 'CONFIRMED' } }, { $group: { _id: '$category', qty: { $sum: '$quantity' } } }]);
+  return {
+    items: totals?.items || 0,
+    deliveries: totals?.deliveries || 0,
+    shelters: totals?.shelters.length || 0,
+    byCategory: Object.fromEntries(byCat.map((r) => [r._id, r.qty])),
+  };
+}
+
+/** Units confirmed per local day for the last `days` days: [{ date: 'YYYY-MM-DD', quantity, deliveries }] (zero-filled). */
+async function deliveryTrend({ days = 30, timezone = 'UTC', now = new Date() } = {}) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dates = [];
+  for (let i = days - 1; i >= 0; i -= 1) dates.push(fmt.format(new Date(now.getTime() - i * 86400000)));
+  const since = new Date(now.getTime() - (days + 1) * 86400000);
+  const rows = await Bundle.aggregate([
+    { $match: { status: 'CONFIRMED', confirmedAt: { $gte: since } } },
+    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$confirmedAt', timezone } }, quantity: { $sum: '$quantity' }, deliveries: { $sum: 1 } } },
+  ]);
+  const byDate = new Map(rows.map((r) => [r._id, r]));
+  return dates.map((date) => ({ date, quantity: byDate.get(date)?.quantity || 0, deliveries: byDate.get(date)?.deliveries || 0 }));
+}
+
+/** { [shelterId]: qty } on the way across every category. */
+async function pendingQtyByShelterAll() {
+  const rows = await Bundle.aggregate([
+    { $match: { status: { $in: [...BUNDLE_PENDING_STATUS] } } },
+    { $group: { _id: '$shelterId', qty: { $sum: '$quantity' } } },
+  ]);
+  return Object.fromEntries(rows.map((r) => [String(r._id), r.qty]));
+}
+
 module.exports = {
+  countByStatus,
+  deliveredTotals,
+  deliveryTrend,
+  pendingQtyByShelterAll,
   getPendingQtyByShelter,
   createReservedBundles,
   listByRun,

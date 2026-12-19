@@ -77,7 +77,17 @@ async function getVolunteerIds({ availableOnly = false } = {}) {
   return rows.map((r) => r._id);
 }
 
+/** { volunteers, availableVolunteers } among active users. */
+async function countVolunteers() {
+  const [volunteers, availableVolunteers] = await Promise.all([
+    User.countDocuments({ role: 'VOLUNTEER', isActive: true }),
+    User.countDocuments({ role: 'VOLUNTEER', isActive: true, isAvailable: true }),
+  ]);
+  return { volunteers, availableVolunteers };
+}
+
 module.exports = {
+  countVolunteers,
   getVolunteerIds,
   createUser,
   findByEmailWithPassword,

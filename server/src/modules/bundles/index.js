@@ -21,4 +21,12 @@ module.exports = {
   listBundlesByRun: service.listByRun,
   /** (donationId) => timeline entries for the donor transparency page, oldest first */
   getDonationTimeline: service.getDonationTimeline,
+  /** () => counts per bundle status */
+  countBundlesByStatus: service.countByStatus,
+  /** () => confirmed { items, deliveries, shelters, byCategory } */
+  deliveredTotals: service.deliveredTotals,
+  /** ({ days, timezone, now }) => [{ date, quantity, deliveries }] zero-filled, oldest first */
+  deliveryTrend: service.deliveryTrend,
+  /** () => { [shelterId]: qty } on the way, all categories */
+  pendingQtyByShelterAll: service.pendingQtyByShelterAll,
 };

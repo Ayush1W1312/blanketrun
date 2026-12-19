@@ -11,4 +11,6 @@ module.exports = {
   applyNeedFulfillment: service.applyNeedFulfillment,
   /** (text) => { items: [{ category, quantityNeeded, urgency, confidence }], urgency, confidence, unparsed } */
   parseNeedMessage: service.parseNeedMessage,
+  /** () => active needs summed per shelter: [{ shelterId, needed, fulfilled, count }] */
+  summarizeActiveByShelter: service.summarizeActiveByShelter,
 };

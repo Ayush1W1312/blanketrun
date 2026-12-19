@@ -7,7 +7,7 @@
  * Seeds users, shelters (worked example A/B/C + 1 unverified), inventory rows,
  * then parts in seed/parts/*.js:
  *   supply.js (M1): 100 verified blankets + jackets/caps, 1 pending donation, needs
- *   Phase 4 (M4): past confirmed bundles
+ *   history.js: 9 completed deliveries over the last 30 days (trend + impact)
  */
 const mongoose = require('mongoose');
 const env = require('../config/env');
@@ -18,6 +18,7 @@ require('../app');
 const { hashPassword } = require('../modules/auth');
 const { CATEGORIES } = require('../shared/utils/constants');
 const seedSupply = require('./parts/supply');
+const seedHistory = require('./parts/history');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -29,12 +30,12 @@ const SHELTERS = [
   { key: 'D', name: '[Seed] Shelter D - Rohini Community Shelter (unverified)', address: 'Rohini Sector 3, Delhi', lng: 77.1025, lat: 28.7041, peopleServed: 60, daysSince: null, urgency: 'MEDIUM', verified: false },
 ];
 
-async function seed() {
+/** Drops the connected database and seeds it. Returns the seeded accounts. Used by main() and by tests. */
+async function seedDatabase() {
   if (!env.SEED_DEFAULT_PASSWORD || env.SEED_DEFAULT_PASSWORD.length < 8) {
     throw new Error('Set SEED_DEFAULT_PASSWORD (at least 8 characters) in server/.env before seeding.');
   }
 
-  await connectDB(env.MONGO_URI);
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
 
@@ -81,7 +82,14 @@ async function seed() {
 
   await Inventory.create(CATEGORIES.map((category) => ({ category })));
   await seedSupply({ admin, donors, shelters });
+  await seedHistory({ admin, donors, volunteers, shelters });
 
+  return { admin, donors, volunteers, shelters };
+}
+
+async function main() {
+  await connectDB(env.MONGO_URI);
+  const { admin, donors, volunteers, shelters } = await seedDatabase();
   /* eslint-disable no-console */
   console.log('\nSeed complete (SAMPLE DATA). All accounts use SEED_DEFAULT_PASSWORD from server/.env.');
   console.table([
@@ -93,11 +101,15 @@ async function seed() {
   /* eslint-enable no-console */
 }
 
-seed()
-  .then(() => disconnectDB())
-  .catch(async (err) => {
-    // eslint-disable-next-line no-console
-    console.error('Seed failed:', err.message);
-    await disconnectDB().catch(() => {});
-    process.exit(1);
-  });
+module.exports = { seedDatabase };
+
+if (require.main === module) {
+  main()
+    .then(() => disconnectDB())
+    .catch(async (err) => {
+      // eslint-disable-next-line no-console
+      console.error('Seed failed:', err.message);
+      await disconnectDB().catch(() => {});
+      process.exit(1);
+    });
+}

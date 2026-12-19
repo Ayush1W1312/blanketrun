@@ -13,4 +13,8 @@ module.exports = {
   listVerifiedForAttribution: service.listVerifiedForAttribution,
   /** (donationIds) => distinct donor ids (strings) */
   getDonorIds: service.getDonorIds,
+  /** () => { PENDING, VERIFIED, REJECTED } */
+  countByStatus: service.countByStatus,
+  /** () => distinct donors with a verified donation */
+  countDonors: service.countDonors,
 };

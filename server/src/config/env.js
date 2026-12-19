@@ -15,6 +15,8 @@ const schema = z.object({
   QR_TOKEN_TTL_HOURS: z.coerce.number().positive().default(24),
   DELIVERY_OTP_TTL_MINUTES: z.coerce.number().int().positive().default(120),
   WEATHER_MODE: z.enum(['live', 'off']).default('live'),
+  // IANA time zone used to group analytics by day.
+  ANALYTICS_TZ: z.string().min(1).default('Asia/Kolkata'),
   SEED_DEFAULT_PASSWORD: z.string().optional(),
   COLLECTION_CENTRE_NAME: z.string().default('BlanketRun Collection Centre'),
   COLLECTION_CENTRE_LAT: z.coerce.number().min(-90).max(90).default(28.6139),

@@ -30,12 +30,12 @@ describe('Common API conventions', () => {
     expect(res.body.error.code).toBe('INVALID_JSON');
   });
 
-  test('modules not built yet answer 501 NOT_IMPLEMENTED honestly (no fake success)', async () => {
-    for (const url of ['/api/analytics/overview', '/api/public/impact']) {
-      const res = await request(app).get(url);
-      expect(res.status).toBe(501);
-      expect(res.body.success).toBe(false);
-      expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
+  test('every module is built: no route answers 501 NOT_IMPLEMENTED', async () => {
+    const { token } = await createUser('ADMIN');
+    const urls = ['/api/allocations', '/api/bundles', '/api/notifications', '/api/analytics/overview', '/api/analytics/category-stock', '/api/analytics/shelter-demand', '/api/analytics/distribution-trend', '/api/public/impact'];
+    for (const url of urls) {
+      const res = await request(app).get(url).set('Authorization', `Bearer ${token}`);
+      expect([url, res.status]).toEqual([url, 200]);
     }
   });
 

@@ -1,5 +1,6 @@
-// Owner: M2. Phase 5 adds live impact numbers from /api/public/impact.
+// Owner: M2. Live impact numbers come from /api/public/impact.
 import { Link } from 'react-router-dom';
+import ImpactNumbers, { useImpact } from '../../components/ImpactNumbers';
 import { ArrowRight, BadgeCheck, Boxes, ClipboardList, HeartHandshake, QrCode, Scale, ShieldCheck, Eye, ThermometerSnowflake } from 'lucide-react';
 
 const STEPS = [
@@ -19,6 +20,7 @@ const PILLARS = [
 ];
 
 export default function Home() {
+  const { data: impact } = useImpact();
   return (
     <>
       <section className="bg-navy-900 text-white">
@@ -55,6 +57,18 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {impact && (
+        <section className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+            <p className="mb-5 text-sm font-semibold uppercase tracking-wider text-ember-600">Live impact</p>
+            <ImpactNumbers impact={impact} />
+            <p className="mt-5 text-xs text-slate-500">
+              Counted only when a shelter confirms delivery with its one-time code. <Link to="/transparency" className="text-ember-600 hover:underline">How we decide who gets what</Link>
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <h2 className="text-2xl font-semibold text-navy-900">How it works</h2>

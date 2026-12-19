@@ -118,4 +118,10 @@ async function recordShelterDelivery(shelterId, category, qty, { session, at = n
   if (res.matchedCount === 0) throw new ApiError(404, codes.NOT_FOUND, 'Shelter not found');
 }
 
-module.exports = { create, list, getById, getForUser, update, verify, listShelters, recordShelterDelivery, isOwner };
+/** { verified, pending } shelter counts. */
+async function countByVerified() {
+  const [verified, pending] = await Promise.all([Shelter.countDocuments({ verified: true }), Shelter.countDocuments({ verified: false })]);
+  return { verified, pending };
+}
+
+module.exports = { create, list, getById, getForUser, update, verify, listShelters, recordShelterDelivery, isOwner, countByVerified };

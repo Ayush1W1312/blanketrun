@@ -1,9 +1,9 @@
 'use strict';
-// Public interface of the analytics module (owner: M2, Phase 5). Read-only aggregations.
-const notImplementedRouter = require('../../shared/middleware/notImplemented');
+// Public interface of the analytics module (owner: M2). Read-only aggregations.
+const { router, publicRouter } = require('./analytics.routes');
 
 module.exports = {
-  router: notImplementedRouter('analytics', 'Phase 5'),
+  router,
   /** Mounted at /api/public: aggregate totals only, no personal data. */
-  publicRouter: notImplementedRouter('public impact', 'Phase 5'),
+  publicRouter,
 };

@@ -13,4 +13,6 @@ module.exports = {
   getAdminIds: service.getAdminIds,
   /** ({ availableOnly }?) => active volunteer ids */
   getVolunteerIds: service.getVolunteerIds,
+  /** () => { volunteers, availableVolunteers } */
+  countVolunteers: service.countVolunteers,
 };

@@ -145,4 +145,13 @@ async function applyNeedFulfillment(needRequestId, qty, { session, actorId } = {
   return { needId: need._id, category: need.category, fulfilledQty, status };
 }
 
-module.exports = { create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage };
+/** Active needs summed per shelter: [{ shelterId, needed, fulfilled, count }] */
+function summarizeActiveByShelter() {
+  return NeedRequest.aggregate([
+    { $match: { status: { $in: [...NEED_ACTIVE_STATUS] } } },
+    { $group: { _id: '$shelterId', needed: { $sum: '$quantityNeeded' }, fulfilled: { $sum: '$fulfilledQty' }, count: { $sum: 1 } } },
+    { $project: { _id: 0, shelterId: '$_id', needed: 1, fulfilled: 1, count: 1 } },
+  ]);
+}
+
+module.exports = { create, update, list, listActiveNeeds, applyNeedFulfillment, parseNeedMessage, summarizeActiveByShelter };

@@ -7,3 +7,4 @@ process.env.JWT_SECRET = 'test-jwt-secret-0123456789abcdefghijklmnop';
 process.env.QR_SECRET = 'test-qr-secret-0123456789abcdefghijklmnopq';
 process.env.WEATHER_MODE = 'off';
 process.env.CLIENT_URL = 'http://localhost:5173';
+process.env.SEED_DEFAULT_PASSWORD = 'Seed-test-password-123';

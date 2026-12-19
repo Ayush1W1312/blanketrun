@@ -149,6 +149,19 @@ async function listVerifiedForAttribution(category, { session } = {}) {
   }));
 }
 
+/** { PENDING, VERIFIED, REJECTED } counts. */
+async function countByStatus() {
+  const rows = await Donation.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]);
+  const out = { PENDING: 0, VERIFIED: 0, REJECTED: 0 };
+  rows.forEach((r) => { out[r._id] = r.n; });
+  return out;
+}
+
+/** Number of distinct donors with at least one verified donation. */
+async function countDonors() {
+  return (await Donation.distinct('donorId', { status: 'VERIFIED' })).length;
+}
+
 /** Distinct donor ids of the given donations. */
 async function getDonorIds(donationIds) {
   if (!donationIds.length) return [];
@@ -156,4 +169,4 @@ async function getDonorIds(donationIds) {
   return ids.map(String);
 }
 
-module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution, getDonorIds };
+module.exports = { create, list, verify, reject, timeline, listVerifiedForAttribution, getDonorIds, countByStatus, countDonors };

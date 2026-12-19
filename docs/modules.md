@@ -24,7 +24,7 @@ To build a page, **replace the page file**. App.jsx already routes to it. To bui
 
 ## Integration functions (agreed signatures)
 
-inventory, needs, shelters, donations (Phase 2) allocation (Phase 3), bundles and notifications (Phase 4) are implemented. The analytics stubs throw `501 NOT_IMPLEMENTED` until their phase. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
+Every module is implemented: inventory, needs, shelters, donations (Phase 2), allocation (Phase 3), bundles and notifications (Phase 4), analytics (Phase 5). Analytics is read-only and calls only the count/summary functions below, never another module's models. `session` is a Mongoose `ClientSession`. Pass it whenever you are inside a transaction.
 
 ### inventory (M1, implemented)
 | Function | Behaviour |
@@ -42,6 +42,7 @@ inventory, needs, shelters, donations (Phase 2) allocation (Phase 3), bundles an
 |---|---|
 | `listActiveNeeds(category)` | active needs of verified shelters, with shelter data (lean) |
 | `applyNeedFulfillment(needRequestId, qty, { session, actorId })` | `fulfilledQty += qty`; status becomes `PARTIALLY_FULFILLED` or `FULFILLED`; history entry |
+| `summarizeActiveByShelter()` | active needs grouped by shelter: `[{ shelterId, needed, fulfilled, count }]` (analytics) |
 | `parseNeedMessage(text)` | `{ items: [{ category, quantityNeeded, urgency }], confidence, unparsed }`. Rule-based now, swappable for an LLM later |
 
 ### shelters (M1, implemented)
@@ -50,15 +51,18 @@ inventory, needs, shelters, donations (Phase 2) allocation (Phase 3), bundles an
 | `getShelterById(id)` | shelter or 404 |
 | `listShelters({ verifiedOnly, ids })` | lean shelters with location, peopleServed, lastDeliveryAt |
 | `recordShelterDelivery(shelterId, category, qty, { session })` | `currentStock[category] += qty`, `lastDeliveryAt = now` |
+| `countByVerified()` | `{ verified, pending }` (analytics) |
 
 ### donations (M1, implemented)
 | Function | Behaviour |
 |---|---|
 | `getDonorIds(donationIds)` | distinct donor ids (strings) |
+| `countByStatus()` | `{ PENDING, VERIFIED, REJECTED }` (analytics) |
+| `countDonors()` | distinct donors with at least one verified donation (analytics) |
 | `listVerifiedForAttribution(category, { session })` | verified donations oldest `verifiedAt` first: `[{ donationId, donorId, acceptedQty }]` |
 
 ### users (M1, implemented)
-`createUser`, `findByEmailWithPassword`, `emailExists`, `getUserById`, `linkShelter(userId, shelterId, { session })`, `getAdminIds()`, `getVolunteerIds({ availableOnly })`
+`createUser`, `findByEmailWithPassword`, `emailExists`, `getUserById`, `linkShelter(userId, shelterId, { session })`, `getAdminIds()`, `getVolunteerIds({ availableOnly })`, `countVolunteers()` → `{ volunteers, availableVolunteers }` (analytics)
 
 ### allocation (M3)
 | Function | Behaviour |
@@ -72,6 +76,13 @@ inventory, needs, shelters, donations (Phase 2) allocation (Phase 3), bundles an
 | `getPendingQtyByShelter(category, { session }?)` | `{ [shelterId]: qty }` over `RESERVED`/`ASSIGNED`/`PICKED_UP` bundles. Used by the engine for `pending` |
 | `listBundlesByRun(runId)` | bundles created by an allocation run, with shelter names (admin run view) |
 | `getDonationTimeline(donationId)` | timeline entries for the donor page. Called by the donations timeline route. Entries: `{ type, title, description, at, bundleCode, bundleStatus, shelterName, quantity, category }`, oldest first |
+| `countBundlesByStatus()` | `{ RESERVED, ASSIGNED, PICKED_UP, CONFIRMED, CANCELLED }` (analytics) |
+| `deliveredTotals()` | confirmed deliveries: `{ items, deliveries, shelters, byCategory: { [category]: qty } }` |
+| `deliveryTrend({ days, timezone, now })` | `[{ date, quantity, deliveries }]` per day, zero-filled, days grouped in `timezone` |
+| `pendingQtyByShelterAll()` | `{ [shelterId]: qty }` on the way across every category |
+
+### analytics (M2, implemented)
+Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `publicImpact` are built only from the functions above. Exports `{ router, publicRouter }`; `publicRouter` serves `/api/public/impact`.
 
 ### notifications (M4)
 `registerSubscribers()` is called once in `app.js`. Other modules never write notifications directly.

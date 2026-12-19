@@ -4,7 +4,7 @@
 
 A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
 
-> **Build status: Phase 4 of 5 complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser) the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles), volunteer delivery with signed-QR pickup and shelter OTP confirmation, notifications, the donor timeline and the admin map work end to end. Features from later phases show an honest "Not built yet" page, and their API routes return `501 NOT_IMPLEMENTED`. See [Roadmap](#roadmap).
+> **Build status: all 5 phases complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser), the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles), volunteer delivery with signed-QR pickup and shelter OTP confirmation, notifications, the donor timeline, the admin map, live analytics and the public impact page work end to end. See [Roadmap](#roadmap).
 
 ## Problem
 
@@ -98,7 +98,7 @@ The API refuses to start if a required variable is missing or invalid.
 cd server && npm test
 ```
 
-The suite has 105 tests covering:
+The suite has 109 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -114,8 +114,11 @@ The suite has 105 tests covering:
 - OTP delivery: stable code, 5 wrong tries lock it, expiry, wrong volunteer; success distributes stock, fulfils the need, updates shelter stock, donor timeline and notifications in one go
 - Notifications: own only, unread count, mark one / all read
 - Allocation runs: edit limits, approve (stock reserved, bundles, FIFO donor attribution), stale detection, 5 concurrent approvals (exactly one wins), two drafts racing for the same stock
+- Seed consistency: ledger sums equal inventory, history bundles fully attributed, the worked example still holds
+- Analytics: admin-only routes, overview/demand/trend numbers checked against the seed, public impact has no personal data
+- End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
-## Demo (current phase)
+## Demo
 
 1. Open http://localhost:5173 and register as a Donor, Shelter or Volunteer, or log in with a seed account.
 2. Each role lands on its own dashboard with its own sidebar. Wrong-role URLs redirect to your own dashboard.
@@ -131,7 +134,11 @@ The suite has 105 tests covering:
 12. Shelter: **Incoming bundles** → "Volunteer is here: show delivery code". Volunteer: **Confirm delivery** → enter the 6 digits.
 13. Donor: the bell shows "Your donation was delivered"; the donation timeline shows every step and where the items went. Admin: **Map** shows need and what is on the way.
 
-The full 3-minute demo script (donate → allocate → double-claim → QR pickup → OTP delivery → donor timeline) is added in Phase 5.
+14. Admin: **Overview** shows live stat cards and charts (deliveries per day, stock by category, demand per shelter); each chart has **Show as table**. Public: **Home** and **Transparency** show live impact totals.
+
+The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
+
+The seed also creates 9 completed deliveries spread over the last 4 weeks (with matching ledger rows), so the charts have real history. Analytics groups days in `ANALYTICS_TZ` (default `Asia/Kolkata`).
 
 ## Roadmap
 
@@ -141,7 +148,7 @@ The full 3-minute demo script (donate → allocate → double-claim → QR picku
 | 2 | Supply: shelters, donations, inventory + ledger, needs + Hinglish parser | ✅ |
 | 3 | Allocation engine, weather boost, transactional approval, double-approval tests | ✅ |
 | 4 | Bundles, QR pickup, OTP handshake, notifications, donor timeline, map | ✅ |
-| 5 | Analytics, public impact, polish, end-to-end test, demo script | 🔜 |
+| 5 | Analytics, public impact, polish, end-to-end test, demo script | ✅ |
 
 ## Known limitations
 

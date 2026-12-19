@@ -11,4 +11,6 @@ module.exports = {
   listShelters: service.listShelters,
   /** (shelterId, category, quantity, { session }) => currentStock += qty, lastDeliveryAt = now */
   recordShelterDelivery: service.recordShelterDelivery,
+  /** () => { verified, pending } */
+  countByVerified: service.countByVerified,
 };

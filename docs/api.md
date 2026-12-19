@@ -2,7 +2,7 @@
 
 Base URL: `/api`. JSON only. Authenticated routes need `Authorization: Bearer <token>` (JWT, 1 day).
 
-**Status legend:** ✅ implemented (Phases 1–4) · 🔜 contract only. These currently return `501 NOT_IMPLEMENTED`.
+**Status legend:** ✅ implemented (Phases 1–5). Every route below is built.
 
 ## Conventions
 
@@ -59,7 +59,7 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 |---|---|---|---|---|
 | ✅ | POST | `/donations` | DONOR | `{ items: [{ category, quantity ≥ 1, condition }], pickupAddress?, pickupLocation?: { lat, lng } }` → 201 donation (PENDING) |
 | ✅ | GET | `/donations` | DONOR: own · ADMIN: all | `?status=&page=&limit=` |
-| ✅ | GET | `/donations/:id/timeline` | owner DONOR, ADMIN | `{ donation, entries: [{ type, title, at, bundleCode?, shelterName?, quantity? }], distributionAvailable }` (uses `bundles.getDonationTimeline`; `distributionAvailable: false` until Phase 4) |
+| ✅ | GET | `/donations/:id/timeline` | owner DONOR, ADMIN | `{ donation, entries: [{ type, title, at, bundleCode?, shelterName?, quantity? }], distributionAvailable }` (uses `bundles.getDonationTimeline`; `distribution` lists the confirmed bundles that used this donation) |
 | ✅ | POST | `/donations/:id/verify` | ADMIN | `{ acceptedItems: [{ category, quantity ≥ 0 }] }`. Each ≤ offered (400 `ACCEPTED_EXCEEDS_OFFERED`). Only PENDING (409 `DONATION_ALREADY_PROCESSED`). Transaction: inventory `available += qty`, ledger `DONATION_IN`. Emits `donation.verified`, `inventory.changed` |
 | ✅ | POST | `/donations/:id/reject` | ADMIN | `{ reason }` |
 
@@ -112,10 +112,12 @@ Generic errors on any route: 400 `VALIDATION_ERROR`/`INVALID_JSON`, 401 `UNAUTHO
 | ✅ | PATCH | `/notifications/read-all` | any |
 
 ## Analytics (M2)
+Every number is computed from the database at request time (no stored or hardcoded figures). Days are grouped in `ANALYTICS_TZ` (default `Asia/Kolkata`).
+
 | | Method | Path | Auth | Response |
 |---|---|---|---|---|
-| 🔜 | GET | `/analytics/overview` | ADMIN | totals: donations by status, units available/reserved/distributed, shelters verified/pending, active needs, bundles by status |
-| 🔜 | GET | `/analytics/category-stock` | ADMIN | `[{ category, available, reserved, distributed }]` |
-| 🔜 | GET | `/analytics/shelter-demand` | ADMIN | `[{ shelterId, name, needed, fulfilled, pending }]` |
-| 🔜 | GET | `/analytics/distribution-trend` | ADMIN | `[{ date, quantity }]`, confirmed per day, last 30 days |
-| 🔜 | GET | `/public/impact` | public | aggregates only: `{ itemsDistributed, sheltersServed, deliveriesConfirmed, donors }` |
+| ✅ | GET | `/analytics/overview` | ADMIN | `{ donations: { PENDING, VERIFIED, REJECTED }, donors, stock: { available, reserved, distributed }, shelters: { verified, pending }, needs: { active, unitsOutstanding, sheltersWithNeeds }, bundles: { RESERVED, ASSIGNED, PICKED_UP, CONFIRMED, CANCELLED, onTheWay }, delivered: { items, deliveries, shelters }, volunteers: { volunteers, availableVolunteers }, generatedAt }` |
+| ✅ | GET | `/analytics/category-stock` | ADMIN | `[{ category, available, reserved, distributed }]` |
+| ✅ | GET | `/analytics/shelter-demand` | ADMIN | shelters with an active need, most still-needed first: `[{ shelterId, name, verified, needed, fulfilled, onTheWay, stillNeeded }]` |
+| ✅ | GET | `/analytics/distribution-trend` | ADMIN | `?days=7..90` (default 30) → `[{ date: "YYYY-MM-DD", quantity, deliveries }]`, confirmed deliveries per day, zero-filled |
+| ✅ | GET | `/public/impact` | public, `Cache-Control: public, max-age=30` | aggregates only, no names: `{ itemsDistributed, deliveriesConfirmed, sheltersServed, donors, byCategory: { [category]: quantity }, trend: [{ date, quantity }] (30 days), generatedAt }` |
