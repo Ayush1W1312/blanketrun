@@ -6,6 +6,7 @@ require('./offerPhoto.model');
 require('./offerMessage.model');
 const { router, discoverRouter, certificateRouter } = require('./offers.routes');
 const { sweep } = require('./fulfilment.service');
+const { listActivePickups } = require('./offers.service');
 
 module.exports = {
   router,
@@ -13,4 +14,6 @@ module.exports = {
   certificateRouter,
   /** (now?) => { actionRequired, expired }: collection-window check, run on a timer by server.js */
   sweepOfferWindows: sweep,
+  /** ({ volunteerId | shelterId | donorId | all, role }): accepted NGO pickups in progress, for live tracking */
+  listActivePickups,
 };

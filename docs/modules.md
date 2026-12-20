@@ -86,12 +86,14 @@ Every module is implemented: inventory, needs, shelters, donations (Phase 2), al
 | `listActiveDeliveries({ volunteerId } \| { shelterId } \| { donationIds } \| { all: true })` | `ASSIGNED`/`PICKED_UP` bundles with shelter (name, address, location) and volunteer name. Used by tracking to decide who may see what |
 
 ### tracking (implemented)
-Live volunteer location. Uses only `bundles.listActiveDeliveries` and `donations.listIdsByDonor`; bundles never call tracking. `registerSubscribers()` (app.js) deletes a bundle's location on `bundle.confirmed` / `bundle.cancelled` and refreshes open streams on `bundle.claimed` / `bundle.pickedUp`. Unassign has no event, so every read also checks that the bundle is still in transit with the same volunteer. `tracking.stream.js` is an in-process SSE hub: each connection gets snapshots computed with its own user's permissions.
+Live volunteer location. Uses only `bundles.listActiveDeliveries`, `offers.listActivePickups` and `donations.listIdsByDonor`; bundles and offers never call tracking. An NGO pickup the volunteer has accepted (offer `COLLECTOR_ASSIGNED` or `COLLECTED`) counts as a delivery in progress: its NGO, its donor and admins can follow it. Tracking rows for NGO pickups hold the offer id in `bundleId`; they are deleted on `offer.completed` / `offer.cancelled` / `offer.collectorDeclined` / `offer.actionRequired` / `offer.expired`. `registerSubscribers()` (app.js) deletes a bundle's location on `bundle.confirmed` / `bundle.cancelled` and refreshes open streams on `bundle.claimed` / `bundle.pickedUp`. Unassign has no event, so every read also checks that the bundle is still in transit with the same volunteer. `tracking.stream.js` is an in-process SSE hub: each connection gets snapshots computed with its own user's permissions.
 
 ### offers (implemented, GiveLoop G1)
-Direct donor → NGO offers and NGO discovery. Uses `shelters`, `needs` and `bundles.getPendingQtyByShelter` through their `index.js`. Photos live in their own collection (`OfferPhoto`) so offer lists stay small. Exports `{ router, discoverRouter, completedTotals }`. Allocation reads `reservedQty` through `needs.listActiveNeeds`, so accepted offers reduce what allocation sends; offers emit `need.updated` (via needs) to mark drafts stale.
+Direct donor → NGO offers and NGO discovery. Uses `shelters`, `needs` and `bundles.getPendingQtyByShelter` through their `index.js`. Photos live in their own collection (`OfferPhoto`) so offer lists stay small. Exports `{ router, discoverRouter, completedTotals, listActivePickups }`. Allocation reads `reservedQty` through `needs.listActiveNeeds`, so accepted offers reduce what allocation sends; offers emit `need.updated` (via needs) to mark drafts stale.
 
-`fulfilment.service.js` (G2) adds schedule, one extension, collector, hand-over code (`handover.js`), collect, confirm (uses `needs.applyNeedFulfillment` and `shelters.recordShelterDelivery`), the donor's decision, messages (`OfferMessage`), the public certificate, and `sweep(now)`, exported as `sweepOfferWindows` and run by `server.js` every `OFFER_SWEEP_SECONDS`. Uses `users.getVolunteerIds` / `getUserById` for collector choice.
+`fulfilment.service.js` (G2) adds schedule, one extension, collector (a volunteer collector accepts, or declines with a reason and a note to the NGO), hand-over code (`handover.js`), collect, confirm (uses `needs.applyNeedFulfillment` and `shelters.recordShelterDelivery`), the donor's decision, messages (`OfferMessage`), the public certificate, and `sweep(now)`, exported as `sweepOfferWindows` and run by `server.js` every `OFFER_SWEEP_SECONDS`. Uses `users.getVolunteerIds` / `getUserById` for collector choice.
+
+`distribution.service.js` adds "mark distributed" after receipt: optional photo (stored as an `OfferPhoto` not listed in `offer.photos`), in-app notification (`offer.distributed`) and the donor's thank-you email via `notifications.sendEmail` (SendGrid v3 over `fetch`; never throws, returns `SENT` / `FAILED` / `NOT_CONFIGURED`, stored on the offer). Outside production `EMAIL_TEST_RECIPIENT` receives every email. Tests never send: `tests/setupEnv.js` blanks the SendGrid settings.
 
 `trust.service.js` (G3) adds reviews (`Review`), problem reports (`Dispute`) with admin resolution, and NGO insights. A quantity correction uses `needs.adjustFulfilled` and `shelters.adjustStock` inside one transaction. Discovery cards carry the rating; the NGO profile carries visible reviews and `shelters.distributionSummary`.
 
@@ -115,8 +117,11 @@ Read-only. `overview`, `categoryStock`, `shelterDemand`, `distributionTrend`, `p
 | `offer.accepted` / `offer.rejected` | the donor |
 | `offer.cancelled` | the other party |
 | `offer.scheduled`, `offer.collectorAssigned` | the donor (and the chosen volunteer) |
+| `offer.collectorAccepted` | the NGO and the donor (code ready) |
+| `offer.collectorDeclined` | the NGO (with reason and note); the donor (collector changing, no reason) |
 | `offer.collected` | donor and NGO |
 | `offer.completed` | the donor (certificate ready) |
+| `offer.distributed` | the donor (handed out; photo by email) |
 | `offer.extended` | the other party |
 | `offer.actionRequired` | donor (decide) and NGO |
 | `offer.expired` | donor and NGO |

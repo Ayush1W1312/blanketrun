@@ -10,3 +10,11 @@ process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.SEED_DEFAULT_PASSWORD = 'Seed-test-password-123';
 // Most suites check the strict rule; offers-open.test.js overrides this to 'false' (the current default).
 process.env.NGO_VERIFICATION_REQUIRED = 'true';
+// Never send real email from tests, even if server/.env has a SendGrid key (dotenv does not
+// override variables that are already set). offers-distribution-email.test.js mocks fetch instead.
+process.env.SENDGRID_API_KEY = '';
+process.env.EMAIL_FROM = '';
+process.env.EMAIL_TEST_RECIPIENT = '';
+// Default thank-you photos: a folder that does not exist, so the built-in fallback is used.
+// offers-distribution-email.test.js points it at its own folder.
+process.env.DEFAULT_PHOTOS_DIR = require('path').join(__dirname, 'no-such-photos-dir');

@@ -49,9 +49,25 @@ const offerSchema = new mongoose.Schema(
         userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, // platform volunteer
         name: { type: String, trim: true, maxlength: 100 },
         phone: { type: String, trim: true, maxlength: 20 }, // NGO staff only, shown to the donor
+        // A volunteer must accept the pickup before it is theirs (NGO staff: set when assigned).
+        acceptedAt: { type: Date, default: null },
         _id: false,
       },
       default: undefined,
+    },
+    // Volunteers who turned this pickup down, with the reason and their note to the NGO.
+    collectorDeclines: {
+      type: [
+        {
+          volunteerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          name: { type: String, trim: true, maxlength: 100 },
+          reason: { type: String, trim: true, maxlength: 120, required: true },
+          note: { type: String, trim: true, maxlength: 300, required: true },
+          at: { type: Date, default: Date.now },
+          _id: false,
+        },
+      ],
+      default: [],
     },
     // Hand-over code: derived from (offer id, codeIssuedAt) with a server secret, never stored.
     codeIssuedAt: { type: Date, default: null },
@@ -62,6 +78,26 @@ const offerSchema = new mongoose.Schema(
     receivedNote: { type: String, trim: true, maxlength: 300 },
     completedAt: { type: Date, default: null },
     certificateNo: { type: String, default: undefined },
+    // After receipt the NGO marks the items handed out to people, with a photo (or the default
+    // BlanketRun image), and the donor gets a thank-you email with that photo.
+    distribution: {
+      type: {
+        at: { type: Date, required: true },
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        note: { type: String, trim: true, maxlength: 300 },
+        photoId: { type: mongoose.Schema.Types.ObjectId, ref: 'OfferPhoto', default: null }, // null: default image
+        defaultPhoto: { type: String, maxlength: 200 }, // file name in images/ chosen when no photo was added
+        email: {
+          status: { type: String, enum: ['SENT', 'FAILED', 'NOT_CONFIGURED'] },
+          at: Date,
+          error: { type: String, maxlength: 300 },
+          attempts: { type: Number, default: 0 },
+          _id: false,
+        },
+        _id: false,
+      },
+      default: undefined,
+    },
     // Window missed: the donor decides (never moved to another NGO automatically).
     resumeStatus: { type: String, enum: OFFER_STATUS, default: undefined },
     actionRequiredAt: { type: Date, default: null },

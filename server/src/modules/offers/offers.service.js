@@ -83,7 +83,25 @@ function toView(offer, viewer) {
   delete o.donorId;
   let exactShared = true;
   if (viewer === 'SHELTER') exactShared = o.status !== 'PENDING' && o.shareAddressConsent && !['REJECTED', 'EXPIRED'].includes(o.status);
-  if (viewer === 'VOLUNTEER') exactShared = o.status === 'COLLECTOR_ASSIGNED' && o.shareAddressConsent;
+  // A volunteer sees the exact address only after accepting the pickup (the area is enough to decide).
+  const collectorAccepted = Boolean(o.collector?.acceptedAt) || o.collector?.kind === 'STAFF';
+  if (viewer === 'VOLUNTEER') exactShared = o.status === 'COLLECTOR_ASSIGNED' && o.shareAddressConsent && collectorAccepted;
+  // Waiting for the chosen volunteer to accept or decline.
+  o.awaitingCollectorReply = o.status === 'COLLECTOR_ASSIGNED' && !collectorAccepted;
+  // Decline reasons and notes are for the NGO (and admins), not the donor or other volunteers.
+  if (viewer === 'SHELTER' || viewer === 'ADMIN') {
+    const last = (o.collectorDeclines || []).at(-1);
+    o.lastCollectorDecline = last ? { name: firstName(last.name), reason: last.reason, note: last.note, at: last.at } : null;
+  }
+  if (viewer !== 'ADMIN') delete o.collectorDeclines;
+  // Distribution: the donor, NGO and admins see it; the email outcome only the NGO and admins.
+  if (o.distribution) {
+    if (viewer === 'VOLUNTEER') delete o.distribution;
+    else {
+      const d = o.distribution;
+      o.distribution = { at: d.at, note: d.note || null, hasCustomPhoto: Boolean(d.photoId), emailSent: d.email?.status === 'SENT', ...(viewer === 'SHELTER' || viewer === 'ADMIN' ? { email: d.email || null } : {}) };
+    }
+  }
   if (!exactShared) {
     delete o.pickupAddress;
     delete o.pickupLocation;
@@ -92,7 +110,7 @@ function toView(offer, viewer) {
   delete o.pickupLocation;
   o.photoCount = (o.photos || []).length;
   // Hand-over code: only the donor sees it, only while a collector is on the way.
-  if (viewer === 'DONOR' && o.status === 'COLLECTOR_ASSIGNED' && o.codeIssuedAt && !o.codeLocked) o.handoverCode = deriveCode(o._id, o.codeIssuedAt);
+  if (viewer === 'DONOR' && o.status === 'COLLECTOR_ASSIGNED' && collectorAccepted && o.codeIssuedAt && !o.codeLocked) o.handoverCode = deriveCode(o._id, o.codeIssuedAt);
   o.codeAttemptsLeft = o.codeIssuedAt ? Math.max(0, MAX_CODE_ATTEMPTS - (o.codeAttempts || 0)) : null;
   delete o.codeIssuedAt;
   delete o.codeAttempts;
@@ -384,8 +402,51 @@ async function completedTotals(shelterId) {
   return { donations: row?.donations || 0, items: row?.items || 0 };
 }
 
+// ---------------------------------------------------------------- live tracking
+/**
+ * NGO pickups a volunteer is carrying out right now, for live tracking: the volunteer accepted
+ * (COLLECTOR_ASSIGNED) or already collected (COLLECTED, on the way to the NGO). Shaped like
+ * bundles.listActiveDeliveries rows plus `kind: 'OFFER'` and its own `pickup` point.
+ * Filter by exactly one of volunteerId, shelterId, donorId or all. `role` decides whether the
+ * donor's exact pickup point is included (same rules as the offer view).
+ */
+async function listActivePickups({ volunteerId, shelterId, donorId, all, role } = {}) {
+  const filter = { status: { $in: ['COLLECTOR_ASSIGNED', 'COLLECTED'] }, 'collector.kind': 'VOLUNTEER', 'collector.acceptedAt': { $ne: null } };
+  const oid = (v) => new mongoose.Types.ObjectId(String(v));
+  if (volunteerId) filter['collector.userId'] = oid(volunteerId);
+  else if (shelterId) filter.shelterId = oid(shelterId);
+  else if (donorId) filter.donorId = oid(donorId);
+  else if (!all) return [];
+  const rows = await Offer.find(filter)
+    .select('category quantity status shelterId collector pickupArea pickupLocation shareAddressConsent updatedAt')
+    .populate('shelterId', 'name address location')
+    .sort({ updatedAt: -1, _id: -1 })
+    .lean();
+  return rows.map((o) => {
+    const showExact =
+      o.status === 'COLLECTOR_ASSIGNED' &&
+      (role === 'ADMIN' || role === 'DONOR' || (o.shareAddressConsent && (role === 'VOLUNTEER' || role === 'SHELTER')));
+    return {
+      _id: o._id,
+      kind: 'OFFER',
+      code: `NGO pickup ${String(o._id).slice(-6).toUpperCase()}`,
+      category: o.category,
+      quantity: o.quantity,
+      // Same words as bundles so the map draws volunteer -> pickup -> NGO, then volunteer -> NGO.
+      status: o.status === 'COLLECTOR_ASSIGNED' ? 'ASSIGNED' : 'PICKED_UP',
+      shelterId: o.shelterId,
+      volunteerId: { _id: o.collector.userId, name: o.collector.name },
+      pickup: {
+        name: role === 'DONOR' ? 'Your pickup point' : `Donor pickup${o.pickupArea ? ` (${o.pickupArea})` : ''}`,
+        location: showExact && o.pickupLocation ? latLng(o.pickupLocation) : null,
+      },
+    };
+  });
+}
+
 module.exports = {
+  listActivePickups,
   create, list, getById, getPhoto, accept, reject, cancel, completedTotals, WINDOW_DAYS,
   // shared with fulfilment.service.js
-  internals: { roleOf, loadFor, stateError, emitNeedChanged, firstName, same, ownShelterId, checkTarget, placement, MAX_CODE_ATTEMPTS, DAY },
+  internals: { roleOf, loadFor, stateError, decodePhotos, emitNeedChanged, firstName, same, ownShelterId, checkTarget, placement, MAX_CODE_ATTEMPTS, DAY },
 };

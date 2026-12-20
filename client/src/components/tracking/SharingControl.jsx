@@ -41,10 +41,10 @@ export default function SharingControl({ activeCount }) {
             </p>
             <p className="text-sm text-slate-500">
               {s.sharing
-                ? 'The shelter and the donors of the bundles you carry can see where you are until delivery is confirmed.'
+                ? 'The shelter or NGO and the donors of the items you carry can see where you are until delivery is confirmed.'
                 : paused
                   ? 'The page was reloaded, so your phone stopped sending. Resume or stop sharing.'
-                  : 'Off by default. When on, only the shelter and donors of your current bundles (and admins) can see you. It stops by itself after delivery.'}
+                  : 'Off by default. When on, only the shelter or NGO and the donors of your current deliveries (and admins) can see you. It stops by itself after delivery.'}
             </p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pt-1 text-xs text-slate-600">
               <dt className="text-slate-400">Permission</dt>
@@ -67,7 +67,7 @@ export default function SharingControl({ activeCount }) {
           )}
         </div>
       </div>
-      {noTask && !s.sharing && !paused && <p className="mt-3 text-xs text-slate-500">Claim a delivery task first. Sharing is only possible while you carry a bundle.</p>}
+      {noTask && !s.sharing && !paused && <p className="mt-3 text-xs text-slate-500">Claim a delivery task or accept an NGO pickup first. Sharing is only possible while a delivery is in progress.</p>}
       {(s.error || s.notice || s.gpsProblem || s.netProblem) && (
         <div className={`mt-4 flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${s.error ? 'bg-red-50 text-red-700' : s.notice ? 'bg-sky-50 text-sky-800' : 'bg-amber-50 text-amber-800'}`}>
           {s.notice && !s.error ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}

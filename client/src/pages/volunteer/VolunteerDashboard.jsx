@@ -82,7 +82,7 @@ export default function VolunteerDashboard() {
               </p>
               <p className="text-sm text-slate-500">
                 {counts.data?.pickups
-                  ? 'Open it to see the donor address, then collect the items and enter the code the donor gives you.'
+                  ? 'Open it to accept or decline. After accepting you see the donor address and can share your live location; collect the items and enter the code the donor gives you.'
                   : 'When an NGO assigns you to collect a donor\'s items, the pickup appears here.'}
               </p>
             </div>

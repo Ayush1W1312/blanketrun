@@ -13,6 +13,9 @@ export const offersApi = {
   extend: (id) => request({ method: 'POST', url: `/offers/${id}/extend`, data: {} }).then((r) => r.data),
   collectors: () => request({ method: 'GET', url: '/offers/collectors' }).then((r) => r.data),
   assignCollector: (id, body) => request({ method: 'POST', url: `/offers/${id}/collector`, data: body }).then((r) => r.data),
+  /** Volunteer the NGO picked: accept the pickup, or decline with a reason and a short note to the NGO. */
+  acceptCollection: (id) => request({ method: 'POST', url: `/offers/${id}/collector/accept`, data: {} }).then((r) => r.data),
+  declineCollection: (id, reason, note) => request({ method: 'POST', url: `/offers/${id}/collector/decline`, data: { reason, note } }).then((r) => r.data),
   newCode: (id) => request({ method: 'POST', url: `/offers/${id}/code`, data: {} }).then((r) => r.data),
   collect: (id, code) => request({ method: 'POST', url: `/offers/${id}/collect`, data: { code } }).then((r) => r.data),
   confirm: (id, receivedQty, note) => request({ method: 'POST', url: `/offers/${id}/confirm`, data: note ? { receivedQty, note } : { receivedQty } }).then((r) => r.data),
@@ -33,6 +36,11 @@ export const offersApi = {
   disputes: (params) => request({ method: 'GET', url: '/offers/disputes', params }),
   resolveDispute: (disputeId, body) => request({ method: 'POST', url: `/offers/disputes/${disputeId}/resolve`, data: body }).then((r) => r.data),
   insights: (shelterId) => request({ method: 'GET', url: '/offers/insights', params: shelterId ? { shelterId } : undefined }).then((r) => r.data),
+  /** NGO after receipt: items handed out (photo optional) -> thank-you email to the donor. */
+  distribute: (id, { photo, note } = {}) => request({ method: 'POST', url: `/offers/${id}/distribute`, data: { distributed: true, ...(photo ? { photo } : {}), ...(note ? { note } : {}) } }).then((r) => r.data),
+  resendThanks: (id) => request({ method: 'POST', url: `/offers/${id}/distribution/email`, data: {} }).then((r) => r.data),
+  /** The distribution photo (or BlanketRun's default image) as a Blob. */
+  distributionPhoto: (id) => api.get(`/offers/${id}/distribution/photo`, { responseType: 'blob' }).then((r) => r.data),
   /** Photo bytes with the auth header (never a token in the URL). Returns a Blob. */
   photo: (id, photoId) => api.get(`/offers/${id}/photos/${photoId}`, { responseType: 'blob' }).then((r) => r.data),
 };

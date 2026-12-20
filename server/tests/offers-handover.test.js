@@ -68,6 +68,18 @@ describe('pickup hand-over', () => {
     res = await post(id, 'collector', ctx.ngo, { kind: 'VOLUNTEER', volunteerId: String(vol.user._id) }).expect(200);
     expect(res.body.data).toMatchObject({ status: 'COLLECTOR_ASSIGNED', collector: { kind: 'VOLUNTEER', name: 'Ravi Volunteer' } });
     expect(res.body.data.handoverCode).toBeUndefined(); // the NGO never sees the code
+    expect(res.body.data.awaitingCollectorReply).toBe(true);
+
+    // Until the volunteer accepts: no code for the donor, area only for the volunteer, no collecting.
+    expect((await get(id, ctx.donor).expect(200)).body.data.handoverCode).toBeUndefined();
+    const before = (await get(id, vol).expect(200)).body.data;
+    expect(before).toMatchObject({ pickupArea: 'Connaught Place', awaitingCollectorReply: true });
+    expect(before.pickupAddress).toBeUndefined();
+    expect((await post(id, 'collect', vol, { code: '123456' })).status).toBe(409);
+    await post(id, 'collector/accept', otherVol).expect(404);
+    res = await post(id, 'collector/accept', vol).expect(200);
+    expect(res.body.data.awaitingCollectorReply).toBe(false);
+    await post(id, 'collector/accept', vol).expect(409);
 
     const donorView = (await get(id, ctx.donor).expect(200)).body.data;
     expect(donorView.handoverCode).toMatch(/^\d{6}$/);
@@ -127,7 +139,7 @@ describe('pickup hand-over', () => {
     const types = async (u) => (await request(app).get('/api/notifications').set(bearer(u.token))).body.data.map((x) => x.type);
     await waitFor(async () => {
       const t = await types(ctx.donor);
-      return ['offer.scheduled', 'offer.collectorAssigned', 'offer.collected', 'offer.completed'].every((x) => t.includes(x));
+      return ['offer.scheduled', 'offer.collectorAssigned', 'offer.collectorAccepted', 'offer.collected', 'offer.completed'].every((x) => t.includes(x));
     });
     await waitFor(async () => (await types(vol)).includes('offer.collectorAssigned'));
   });

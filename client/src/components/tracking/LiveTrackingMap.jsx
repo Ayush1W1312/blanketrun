@@ -109,7 +109,7 @@ export default function LiveTrackingMap({ views, now, clockOffset = 0, self = nu
           <Marker key={p.pos.join(',')} position={p.pos} icon={ICONS.pickup}>
             <Popup>
               <p className="text-sm font-semibold">Pickup: {p.name}</p>
-              <p className="text-xs text-slate-500">Bundles {p.codes.join(', ')} are collected here.</p>
+              <p className="text-xs text-slate-500">Collected here: {p.codes.join(', ')}</p>
             </Popup>
           </Marker>
         ))}

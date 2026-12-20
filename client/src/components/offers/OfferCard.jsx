@@ -4,12 +4,13 @@ import { AlertTriangle, ArrowRightLeft, Award, CalendarClock, ChevronDown, Clock
 import { Badge } from '../ui';
 import OfferPhotos from './OfferPhotos';
 import Stars from './Stars';
+import DistributionInfo from './DistributionInfo';
 import { CATEGORY_LABEL, CONDITION_LABEL, DISPUTE_REASON_LABEL, MAX_FAILED_PICKUPS, OFFER_STATUS_LABEL, fmtDate, fmtDateTime, offerStatusLabel } from '../../lib/constants';
 
-const AUDIT_LABEL = { PICKUP_FAILED: 'Pickup attempt failed', FINAL_CHANCE: 'Last chance given', CHANGE_NGO: 'Moved to another NGO', CANCEL: 'Cancelled', GIVE_ELSEWHERE: 'Giving elsewhere', EXTEND: 'Window extended', EXPIRED: 'Expired' };
+const AUDIT_LABEL = { PICKUP_FAILED: 'Pickup attempt failed', COLLECTOR_DECLINED: 'Volunteer declined the pickup', FINAL_CHANCE: 'Last chance given', CHANGE_NGO: 'Moved to another NGO', CANCEL: 'Cancelled', GIVE_ELSEWHERE: 'Giving elsewhere', EXTEND: 'Window extended', EXPIRED: 'Expired' };
 const ROLE_WORD = { DONOR: 'donor', SHELTER: 'NGO', VOLUNTEER: 'volunteer', ADMIN: 'admin', SYSTEM: 'system' };
 
-export default function OfferCard({ offer, viewer, actions }) {
+export default function OfferCard({ offer, viewer, actions, onChange }) {
   const need = offer.needRequestId || {};
   const shelter = offer.shelterId || {};
   const unit = need.unit || 'pieces';
@@ -63,6 +64,22 @@ export default function OfferCard({ offer, viewer, actions }) {
           </div>
         </div>
       )}
+      {offer.awaitingCollectorReply && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {viewer === 'VOLUNTEER'
+            ? `${shelter.name || 'The NGO'} asked you to collect these items. Accept to see the donor's exact address and share your live location, or decline with a reason for the NGO.`
+            : viewer === 'DONOR'
+              ? 'Waiting for the collector to accept the pickup. Your hand-over code appears here once they do.'
+              : `Waiting for ${offer.collector?.name || 'the volunteer'} to accept or decline the pickup.`}
+        </p>
+      )}
+      {offer.lastCollectorDecline && !offer.collector && ['ACCEPTED', 'PICKUP_SCHEDULED'].includes(offer.status) && (
+        <div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+          <p className="font-semibold">{offer.lastCollectorDecline.name} declined this pickup on {fmtDateTime(offer.lastCollectorDecline.at)}. Assign another collector.</p>
+          <p className="mt-1">Reason: {offer.lastCollectorDecline.reason}</p>
+          <p className="mt-0.5 italic">Note: “{offer.lastCollectorDecline.note}”</p>
+        </div>
+      )}
       {offer.status === 'COLLECTOR_ASSIGNED' && offer.codeLocked && (
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">The code was entered wrongly 5 times and is locked. {viewer === 'DONOR' ? 'Get a new code below.' : 'Ask the donor to open the offer and get a new code.'}</p>
       )}
@@ -87,12 +104,14 @@ export default function OfferCard({ offer, viewer, actions }) {
         </div>
       )}
 
+      {offer.status === 'COMPLETED' && viewer !== 'VOLUNTEER' && <DistributionInfo offer={offer} viewer={viewer} onChange={onChange} />}
+
       {viewer === 'VOLUNTEER' && (
         <dl className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
           {offer.status === 'COLLECTOR_ASSIGNED' && (
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pick up from (donor)</dt>
-              <dd className="mt-0.5 text-navy-900">{offer.pickupAddress || offer.pickupArea || 'Address not shared'}</dd>
+              <dd className="mt-0.5 text-navy-900">{offer.pickupAddress || offer.pickupArea || 'Address not shared'}{offer.awaitingCollectorReply && <span className="block text-xs text-slate-500">Exact address appears after you accept.</span>}</dd>
             </div>
           )}
           {shelter.address && (

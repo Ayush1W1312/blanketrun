@@ -134,9 +134,10 @@ async function assignCollector(id, body, user, now = new Date()) {
   if (body.kind === 'VOLUNTEER') {
     const v = await users.getUserById(body.volunteerId).catch(() => null);
     if (!v || v.role !== 'VOLUNTEER' || !v.isActive) throw new ApiError(400, codes.VALIDATION_ERROR, 'Choose an active volunteer');
-    collector = { kind: 'VOLUNTEER', userId: v._id, name: v.name };
+    // The volunteer still has to accept (or decline with a reason) before the pickup is theirs.
+    collector = { kind: 'VOLUNTEER', userId: v._id, name: v.name, acceptedAt: null };
   } else {
-    collector = { kind: 'STAFF', userId: null, name: body.name, phone: body.phone };
+    collector = { kind: 'STAFF', userId: null, name: body.name, phone: body.phone, acceptedAt: now };
   }
   // A new code each time the collector changes, so a previous collector's code is useless.
   const set = { collector, status: 'COLLECTOR_ASSIGNED', codeIssuedAt: now, codeAttempts: 0, codeLocked: false };
@@ -153,6 +154,70 @@ async function assignCollector(id, body, user, now = new Date()) {
   return base.getById(id, user);
 }
 
+/** The volunteer collector of this offer (404 for anyone else, so other offers stay hidden). */
+async function collectorOffer(id, user) {
+  const offer = await Offer.findById(id).lean();
+  if (!offer || roleOf(offer, user) !== 'VOLUNTEER') throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
+  return offer;
+}
+
+/** Volunteer: takes the pickup the NGO asked them to do. Only then the donor's address and code go live. */
+async function acceptCollection(id, user, now = new Date()) {
+  const offer = await collectorOffer(id, user);
+  if (offer.status !== 'COLLECTOR_ASSIGNED') throw await stateError(id, 'waiting for collection');
+  if (offer.collector.acceptedAt) throw new ApiError(409, codes.ALREADY_PROCESSED, 'You already accepted this pickup');
+  const res = await Offer.findOneAndUpdate(
+    { _id: id, status: 'COLLECTOR_ASSIGNED', 'collector.userId': user.id, 'collector.acceptedAt': null },
+    {
+      // A fresh code from the moment the volunteer is really on the way.
+      $set: { 'collector.acceptedAt': now, codeIssuedAt: now, codeAttempts: 0, codeLocked: false },
+      $push: { statusHistory: history('COLLECTOR_ASSIGNED', user, 'VOLUNTEER', `Volunteer ${firstName(offer.collector.name)} accepted the pickup`) },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!res) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This pickup changed at the same time. Reload and try again.');
+  const ngo = await ngoInfo(offer.shelterId);
+  eventBus.emit(EVENTS.OFFER_COLLECTOR_ACCEPTED, {
+    offerId: String(id), donorId: String(offer.donorId), ngoUserId: ngo.userId, shelterName: ngo.name, category: offer.category, collectorName: firstName(offer.collector.name), volunteerId: String(user.id),
+  });
+  return base.getById(id, user);
+}
+
+/**
+ * Volunteer: turns the pickup down with a reason and a short note to the NGO. The collector and
+ * code are cleared and the offer goes back to the NGO (slot kept) to choose someone else.
+ * Not a failed pickup: the attempt counter does not move.
+ */
+async function declineCollection(id, { reason, note }, user, now = new Date()) {
+  const offer = await collectorOffer(id, user);
+  if (offer.status !== 'COLLECTOR_ASSIGNED') throw await stateError(id, 'waiting for collection');
+  if (offer.collector.acceptedAt) {
+    throw new ApiError(409, codes.INVALID_OFFER_STATE, 'You already accepted this pickup. If you cannot collect, use "Pickup failed" or message the NGO.');
+  }
+  const next = offer.pickupSlot ? 'PICKUP_SCHEDULED' : 'ACCEPTED';
+  const name = firstName(offer.collector.name);
+  const res = await Offer.findOneAndUpdate(
+    { _id: id, status: 'COLLECTOR_ASSIGNED', 'collector.userId': user.id, 'collector.acceptedAt': null },
+    {
+      $set: { status: next, codeIssuedAt: null, codeAttempts: 0, codeLocked: false },
+      $unset: { collector: 1 },
+      $push: {
+        collectorDeclines: { volunteerId: user.id, name: offer.collector.name, reason, note, at: now },
+        statusHistory: history(next, user, 'VOLUNTEER', `Volunteer ${name} declined the pickup: ${reason}`),
+        auditLog: audit('COLLECTOR_DECLINED', user, 'VOLUNTEER', reason), // the note itself stays in collectorDeclines (NGO only)
+      },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!res) throw new ApiError(409, codes.CONCURRENT_MODIFICATION, 'This pickup changed at the same time. Reload and try again.');
+  const ngo = await ngoInfo(offer.shelterId);
+  eventBus.emit(EVENTS.OFFER_COLLECTOR_DECLINED, {
+    offerId: String(id), donorId: String(offer.donorId), ngoUserId: ngo.userId, shelterName: ngo.name, category: offer.category, collectorName: name, volunteerId: String(user.id), reason, note,
+  });
+  // No longer theirs: the volunteer only gets a summary back.
+  return { _id: String(id), status: res.status, declined: true };
+}
+
 /** Donor: new hand-over code (after a lock, or if the old one was shared by mistake). */
 async function reissueCode(id, user, now = new Date()) {
   const offer = await Offer.findOne({ _id: id, donorId: user.id }).lean();
@@ -167,6 +232,7 @@ async function collect(id, { code }, user, now = new Date()) {
   const viewer = offer && roleOf(offer, user);
   if (!viewer || !['SHELTER', 'VOLUNTEER'].includes(viewer)) throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
   if (offer.status !== 'COLLECTOR_ASSIGNED') throw await stateError(id, 'waiting for collection');
+  if (viewer === 'VOLUNTEER' && !offer.collector.acceptedAt) throw new ApiError(409, codes.INVALID_OFFER_STATE, 'Accept this pickup first.');
   if (offer.codeLocked) throw new ApiError(423, codes.OTP_LOCKED, 'Too many wrong codes. The donor must open the offer and get a new code.');
   if (!codeMatches(offer._id, offer.codeIssuedAt, code)) {
     const after = await Offer.findOneAndUpdate({ _id: id, status: 'COLLECTOR_ASSIGNED', codeLocked: false, codeIssuedAt: offer.codeIssuedAt }, { $inc: { codeAttempts: 1 } }, { returnDocument: 'after' });
@@ -226,6 +292,7 @@ async function pickupFailed(id, { reason }, user, now = new Date()) {
   if (!viewer || !['SHELTER', 'VOLUNTEER'].includes(viewer)) throw new ApiError(404, codes.NOT_FOUND, 'Offer not found');
   if (offer.dropOff) throw new ApiError(400, codes.VALIDATION_ERROR, 'The donor drops these items off; there is no pickup to report');
   if (!['PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(offer.status)) throw await stateError(id, 'scheduled for pickup');
+  if (viewer === 'VOLUNTEER' && !offer.collector?.acceptedAt) throw new ApiError(409, codes.INVALID_OFFER_STATE, 'You have not accepted this pickup. Decline it instead, with a reason for the NGO.');
   const attempt = (offer.failedPickupAttempts || 0) + 1;
   const escalate = attempt >= MAX_FAILED_PICKUPS;
   const next = escalate ? 'ACTION_REQUIRED' : 'ACCEPTED';
@@ -489,4 +556,4 @@ async function certificate(no) {
   };
 }
 
-module.exports = { schedule, extend, collectorOptions, assignCollector, reissueCode, collect, confirm, decide, pickupFailed, alternatives, sweep, messages, postMessage, certificate, EXTENSION_DAYS, DECISION_DAYS };
+module.exports = { schedule, extend, collectorOptions, assignCollector, acceptCollection, declineCollection, reissueCode, collect, confirm, decide, pickupFailed, alternatives, sweep, messages, postMessage, certificate, EXTENSION_DAYS, DECISION_DAYS };

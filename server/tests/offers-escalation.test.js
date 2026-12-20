@@ -29,6 +29,7 @@ async function scheduleAndAssign(a, id, vol) {
   const from = new Date(Date.now() + DAY);
   await post(id, 'schedule', a.ngo, { from, to: new Date(from.getTime() + 2 * 3600e3) }).expect(200);
   await post(id, 'collector', a.ngo, { kind: 'VOLUNTEER', volunteerId: String(vol.user._id) }).expect(200);
+  await post(id, 'collector/accept', vol).expect(200);
 }
 
 describe('failed pickup escalation', () => {

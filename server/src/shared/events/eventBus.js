@@ -22,7 +22,10 @@ const EVENTS = Object.freeze({
   OFFER_CANCELLED: 'offer.cancelled', // { offerId, donorId, ngoUserId, shelterName, category, by, reason }
   OFFER_SCHEDULED: 'offer.scheduled', // { offerId, donorId, shelterName, category, from, to, dropOff }
   OFFER_COLLECTOR_ASSIGNED: 'offer.collectorAssigned', // { offerId, donorId, shelterName, category, collectorName, volunteerId }
+  OFFER_COLLECTOR_ACCEPTED: 'offer.collectorAccepted', // { offerId, donorId, ngoUserId, shelterName, category, collectorName, volunteerId }
+  OFFER_COLLECTOR_DECLINED: 'offer.collectorDeclined', // { offerId, donorId, ngoUserId, shelterName, category, collectorName, volunteerId, reason, note }
   OFFER_COLLECTED: 'offer.collected', // { offerId, donorId, ngoUserId, shelterName, category }
+  OFFER_DISTRIBUTED: 'offer.distributed', // { offerId, donorId, shelterName, category, quantity }
   OFFER_COMPLETED: 'offer.completed', // { offerId, donorId, shelterName, category, receivedQty, quantity, certificateNo }
   OFFER_EXTENDED: 'offer.extended', // { offerId, donorId, ngoUserId, by, windowEndsAt }
   OFFER_ACTION_REQUIRED: 'offer.actionRequired', // { offerId, donorId, ngoUserId, shelterName, category, decisionDueAt }

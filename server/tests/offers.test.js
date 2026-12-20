@@ -100,7 +100,14 @@ describe('Donor discovery', () => {
     expect(res.body.data.map((x) => x.name)).toEqual(['Far NGO']);
     expect((await request(app).get('/api/discover/cities').set(bearer(donor.token)).expect(200)).body.data).toEqual(['Delhi', 'Gurugram']);
     await request(app).get('/api/discover/ngos').query({ lat: 28.6, radiusKm: 10 }).set(bearer(donor.token)).expect(400);
-    await request(app).get('/api/discover/ngos').query({ ...HOME, radiusKm: 7 }).set(bearer(donor.token)).expect(400);
+    // Any distance from 1 to 500 km works (decimals too); outside that, or not a number, is refused.
+    res = await request(app).get('/api/discover/ngos').query({ ...HOME, radiusKm: 7 }).set(bearer(donor.token)).expect(200);
+    expect(res.body.data.map((x) => x.name)).toEqual(['Near NGO', 'Mid NGO']);
+    res = await request(app).get('/api/discover/ngos').query({ ...HOME, radiusKm: 1.5 }).set(bearer(donor.token)).expect(200);
+    expect(res.body.data.map((x) => x.name)).toEqual(['Near NGO']);
+    res = await request(app).get('/api/discover/ngos').query({ ...HOME, radiusKm: 30 }).set(bearer(donor.token)).expect(200);
+    expect(res.body.data).toHaveLength(3);
+    for (const bad of [0, 0.5, 501, 'abc']) await request(app).get('/api/discover/ngos').query({ ...HOME, radiusKm: bad }).set(bearer(donor.token)).expect(400);
 
     // Accepting a 10-jacket offer leaves 90 for others.
     const o = await makeOffer(donor, offerBody(mid)).expect(201);

@@ -170,10 +170,40 @@ function registerSubscribers() {
       await notify([p.volunteerId], {
         type: EVENTS.OFFER_COLLECTOR_ASSIGNED,
         title: 'New pickup for an NGO',
-        message: `${p.shelterName} asked you to collect ${LABEL[p.category]} from a donor.`,
+        message: `${p.shelterName} asked you to collect ${LABEL[p.category]} from a donor. Accept or decline the pickup.`,
         link: '/volunteer/pickups',
       });
     }
+  });
+  eventBus.on(EVENTS.OFFER_COLLECTOR_ACCEPTED, async (p) => {
+    await notify([p.ngoUserId], {
+      type: EVENTS.OFFER_COLLECTOR_ACCEPTED,
+      title: 'Volunteer accepted the pickup',
+      message: `${p.collectorName} accepted the pickup of ${LABEL[p.category]} from the donor.`,
+      link: '/shelter/offers',
+    });
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_COLLECTOR_ACCEPTED,
+      title: 'Collector on the way',
+      message: `${p.collectorName} accepted to collect your ${LABEL[p.category]} for ${p.shelterName}. Your hand-over code is ready on the offer.`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_COLLECTOR_DECLINED, async (p) => {
+    await notify([p.ngoUserId], {
+      type: EVENTS.OFFER_COLLECTOR_DECLINED,
+      title: 'Volunteer declined a pickup',
+      // The notification message is capped at 500 characters.
+      message: `${p.collectorName} cannot collect the ${LABEL[p.category]}. Reason: ${p.reason}. Note: "${p.note}". Please assign another collector.`.slice(0, 500),
+      link: '/shelter/offers',
+    });
+    // The donor only learns that the NGO is choosing another collector (the note is for the NGO).
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_COLLECTOR_DECLINED,
+      title: 'Collector changing',
+      message: `${p.shelterName} is choosing another collector for your ${LABEL[p.category]}.`,
+      link: '/donor/offers',
+    });
   });
   eventBus.on(EVENTS.OFFER_COLLECTED, async (p) => {
     await notify([p.donorId, p.ngoUserId], {
@@ -188,6 +218,14 @@ function registerSubscribers() {
       type: EVENTS.OFFER_COMPLETED,
       title: 'Donation received',
       message: `${p.shelterName} confirmed receiving ${p.receivedQty} of your ${p.quantity} ${LABEL[p.category]}.${p.certificateNo ? ' Your certificate is ready.' : ''}`,
+      link: '/donor/offers',
+    });
+  });
+  eventBus.on(EVENTS.OFFER_DISTRIBUTED, async (p) => {
+    await notify([p.donorId], {
+      type: EVENTS.OFFER_DISTRIBUTED,
+      title: 'Your donation was handed out',
+      message: `${p.shelterName} handed out the ${p.quantity} ${LABEL[p.category]} you gave to people in need. Thank you! Check your email for a photo.`,
       link: '/donor/offers',
     });
   });

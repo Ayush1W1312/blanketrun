@@ -18,6 +18,13 @@ function registerSubscribers() {
   eventBus.on(EVENTS.BUNDLE_CANCELLED, end);
   eventBus.on(EVENTS.BUNDLE_CLAIMED, () => stream.refreshAll());
   eventBus.on(EVENTS.BUNDLE_PICKED_UP, () => stream.refreshAll());
+  // NGO pickups (direct offers): rows are keyed by the offer id.
+  const endOffer = async ({ offerId }) => {
+    await service.endForBundle(offerId);
+    stream.refreshAll();
+  };
+  [EVENTS.OFFER_COMPLETED, EVENTS.OFFER_CANCELLED, EVENTS.OFFER_COLLECTOR_DECLINED, EVENTS.OFFER_ACTION_REQUIRED, EVENTS.OFFER_EXPIRED].forEach((e) => eventBus.on(e, endOffer));
+  [EVENTS.OFFER_COLLECTOR_ACCEPTED, EVENTS.OFFER_COLLECTOR_ASSIGNED, EVENTS.OFFER_COLLECTED].forEach((e) => eventBus.on(e, () => stream.refreshAll()));
 }
 
 module.exports = { registerSubscribers };

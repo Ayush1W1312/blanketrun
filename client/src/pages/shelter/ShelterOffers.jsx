@@ -1,13 +1,14 @@
 // Shelter/NGO: review direct offers from donors. Accepting reserves the quantity against the requirement.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, CalendarClock, CalendarPlus, Check, ClipboardCheck, Inbox, KeyRound, MessageSquare, Reply, TruckIcon, UserPlus, X, XCircle } from 'lucide-react';
+import { AlertOctagon, CalendarClock, CalendarPlus, Check, ClipboardCheck, HeartHandshake, Inbox, KeyRound, MessageSquare, Reply, TruckIcon, UserPlus, X, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/PlannedPage';
 import ErrorState from '../../components/ErrorState';
 import Pager from '../../components/Pager';
 import OfferCard from '../../components/offers/OfferCard';
 import OfferTabs from '../../components/offers/OfferTabs';
 import ReasonModal from '../../components/offers/ReasonModal';
+import DistributeModal from '../../components/offers/DistributeModal';
 import OfferMessages from '../../components/offers/OfferMessages';
 import { CodeModal, CollectorModal, ConfirmModal, ScheduleModal } from '../../components/offers/HandoverModals';
 import { DisputeModal, ReplyModal } from '../../components/offers/TrustModals';
@@ -95,6 +96,8 @@ export default function ShelterOffers() {
     if (!o.dropOff && ['PICKUP_SCHEDULED', 'COLLECTOR_ASSIGNED'].includes(o.status)) b.push(<Button key="fail" size="sm" variant="ghost" icon={TruckIcon} onClick={() => setFailing(o)}>Pickup failed</Button>);
     if (o.status === 'COLLECTOR_ASSIGNED' && o.collector?.kind === 'STAFF') b.push(<Button key="code" size="sm" icon={KeyRound} onClick={open('code')}>Enter donor's code</Button>);
     if (o.status === 'COLLECTED' || (o.dropOff && ['ACCEPTED', 'PICKUP_SCHEDULED'].includes(o.status))) b.push(<Button key="conf" size="sm" icon={ClipboardCheck} onClick={open('confirm')}>Confirm received</Button>);
+    // After receipt: hand-out to people, with a photo for the donor's thank-you email.
+    if (o.status === 'COMPLETED' && o.receivedQty > 0 && !o.distribution) b.push(<Button key="dist" size="sm" icon={HeartHandshake} onClick={open('distribute')}>Mark distributed</Button>);
     return b.length ? b : null;
   };
 
@@ -111,7 +114,7 @@ export default function ShelterOffers() {
         <Card><EmptyState icon={Inbox} title="No offers here" message={tab === 'pending' ? 'Turn on “Open for direct offers” on a requirement so donors can offer items.' : undefined} action={tab === 'pending' ? <Link to="/shelter/needs"><Button variant="outline">Go to needs</Button></Link> : undefined} /></Card>
       ) : (
         <>
-          <ul className="space-y-3">{items.map((o) => <OfferCard key={o._id} offer={o} viewer="SHELTER" actions={actionsFor(o)} />)}</ul>
+          <ul className="space-y-3">{items.map((o) => <OfferCard key={o._id} offer={o} viewer="SHELTER" actions={actionsFor(o)} onChange={reload} />)}</ul>
           <Pager meta={data?.meta} onPage={setPage} />
         </>
       )}
@@ -121,7 +124,9 @@ export default function ShelterOffers() {
       {dialog?.kind === 'schedule' && <ScheduleModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'collector' && <CollectorModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog?.kind === 'code' && <CodeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
-      {dialog?.kind === 'confirm' && <ConfirmModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === 'distribute' && <DistributeModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={reload} />}
+      {/* After receipt the offer is Completed: show that tab, where "Mark distributed" waits. */}
+      {dialog?.kind === 'confirm' && <ConfirmModal offer={dialog.offer} onClose={() => setDialog(null)} onDone={() => { if (tab === 'done') reload(); else { setTab('done'); setPage(1); } }} />}
       {failing && (
         <ReasonModal
           title={`Report pickup attempt ${(failing.failedPickupAttempts || 0) + 1} as unsuccessful?`}

@@ -17,13 +17,18 @@ import Stars from '../../components/offers/Stars';
 import { AVAILABILITY_LABEL, CATEGORY_LABEL, CATEGORY_OPTIONS, CONDITION_OPTIONS, DEFAULT_MAP_CENTER } from '../../lib/constants';
 
 const ORIGIN_KEY = 'blanketrun.donorOrigin';
-const RADII = [
-  { value: '5', label: '5 km' },
-  { value: '10', label: '10 km' },
-  { value: '25', label: '25 km' },
-  { value: '50', label: '50 km' },
-  { value: 'all', label: 'All city (any distance)' },
-];
+// Quick picks; the donor can also type any distance from 1 to 500 km.
+const QUICK_RADII = [5, 10, 25, 50];
+const MIN_KM = 1;
+const MAX_KM = 500;
+const radiusProblem = (text) => {
+  if (String(text).trim() === '') return 'Enter a distance in km';
+  const n = Number(text);
+  if (!Number.isFinite(n)) return 'Enter a number';
+  if (n < MIN_KM) return `At least ${MIN_KM} km`;
+  if (n > MAX_KM) return `At most ${MAX_KM} km`;
+  return null;
+};
 // Draggable "you" pin. A div icon avoids Leaflet's default image paths, which bundlers break.
 const PIN_ICON = L.divIcon({
   className: '',
@@ -107,7 +112,25 @@ export default function FindNgos() {
     try { return JSON.parse(sessionStorage.getItem(ORIGIN_KEY)) || null; } catch { return null; }
   });
   const [mode, setMode] = useState(origin ? 'near' : 'city');
-  const [radiusKm, setRadiusKm] = useState('10');
+  const [radiusKm, setRadiusKm] = useState('10'); // last valid distance in use (km, as text)
+  const [radiusText, setRadiusText] = useState('10'); // what the donor is typing
+  const [anyDistance, setAnyDistance] = useState(false);
+  const radiusError = anyDistance ? null : radiusProblem(radiusText);
+  // Apply a typed distance shortly after the donor stops typing (not on every key).
+  useEffect(() => {
+    if (radiusProblem(radiusText)) return undefined;
+    const t = setTimeout(() => setRadiusKm(String(Number(radiusText))), 400);
+    return () => clearTimeout(t);
+  }, [radiusText]);
+  const pickRadius = (v) => {
+    if (v === 'all') {
+      setAnyDistance(true);
+      return;
+    }
+    setAnyDistance(false);
+    setRadiusText(String(v));
+    setRadiusKm(String(v));
+  };
   const [city, setCity] = useState('');
   const [category, setCategory] = useState('');
   const [condition, setCondition] = useState('');
@@ -131,13 +154,13 @@ export default function FindNgos() {
     const p = {};
     if (mode === 'near' && origin) {
       Object.assign(p, { lat: origin.lat, lng: origin.lng });
-      if (radiusKm !== 'all') p.radiusKm = radiusKm;
+      if (!anyDistance) p.radiusKm = radiusKm;
     }
     if (mode === 'city' && city) p.city = city;
     if (category) p.category = category;
     if (condition) p.condition = condition;
     return p;
-  }, [mode, origin, radiusKm, city, category, condition]);
+  }, [mode, origin, radiusKm, anyDistance, city, category, condition]);
 
   const ready = (mode === 'near' && origin) || mode === 'city';
   const { data, error, loading, reload } = useAsync(() => (ready ? discoverApi.ngos(params) : Promise.resolve(null)), [JSON.stringify(params), ready]);
@@ -229,7 +252,28 @@ export default function FindNgos() {
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {mode === 'near' ? (
-              <Select label="Distance" options={RADII} value={radiusKm} onChange={(e) => setRadiusKm(e.target.value)} disabled={!origin} />
+              <div className="space-y-1.5">
+                <Input
+                  label="Distance (km)"
+                  type="number"
+                  inputMode="decimal"
+                  min={MIN_KM}
+                  max={MAX_KM}
+                  step="any"
+                  value={anyDistance ? '' : radiusText}
+                  placeholder={anyDistance ? 'Any distance' : 'e.g. 15'}
+                  onChange={(e) => { setRadiusText(e.target.value); setAnyDistance(false); }}
+                  error={origin ? radiusError : null}
+                  hint={`Type any distance, ${MIN_KM}–${MAX_KM} km`}
+                  disabled={!origin}
+                />
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick distances">
+                  {QUICK_RADII.map((r) => (
+                    <button key={r} type="button" disabled={!origin} onClick={() => pickRadius(r)} className={cn('rounded-full px-2.5 py-0.5 text-xs', !anyDistance && radiusKm === String(r) ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200', !origin && 'opacity-50')}>{r} km</button>
+                  ))}
+                  <button type="button" disabled={!origin} onClick={() => pickRadius('all')} className={cn('rounded-full px-2.5 py-0.5 text-xs', anyDistance ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200', !origin && 'opacity-50')}>Any distance</button>
+                </div>
+              </div>
             ) : (
               <Select label="City" placeholder="All cities" options={(cities.data || []).map((c) => ({ value: c, label: c }))} value={city} onChange={(e) => setCity(e.target.value)} />
             )}
@@ -257,7 +301,7 @@ export default function FindNgos() {
                 <p className="flex items-center gap-2 text-sm text-slate-600">
                   {loading ? <Spinner /> : <Search className="h-4 w-4" aria-hidden />}
                   {loading ? 'Searching…' : `${items.length} NGO${items.length === 1 ? '' : 's'} found`}
-                  {!loading && data?.meta?.outsideScope > 0 && mode === 'near' && radiusKm !== 'all' && <span className="text-slate-400">({data.meta.outsideScope} more beyond {radiusKm} km)</span>}
+                  {!loading && data?.meta?.outsideScope > 0 && mode === 'near' && !anyDistance && <span className="text-slate-400">({data.meta.outsideScope} more beyond {radiusKm} km)</span>}
                 </p>
                 {!loading && items.length === 0 ? (
                   <Card><EmptyState icon={Building2} title="No NGOs here yet" message={mode === 'near' ? 'Try a larger distance, “All”, or search by city.' : 'Try another city.'} /></Card>
@@ -275,7 +319,7 @@ export default function FindNgos() {
                 <DropPin onPick={(p) => setPoint({ ...p, source: 'pin' })} />
                 {mode === 'near' && origin && (
                   <>
-                    {radiusKm !== 'all' && <Circle center={[origin.lat, origin.lng]} radius={Number(radiusKm) * 1000} pathOptions={{ color: '#0284c7', weight: 1, fillOpacity: 0.05 }} />}
+                    {!anyDistance && <Circle center={[origin.lat, origin.lng]} radius={Number(radiusKm) * 1000} pathOptions={{ color: '#0284c7', weight: 1, fillOpacity: 0.05 }} />}
                     <Marker
                       position={[origin.lat, origin.lng]}
                       icon={PIN_ICON}

@@ -32,9 +32,16 @@ router.post('/:id/reject', requireRole('SHELTER'), validate({ params: idParams, 
 router.post('/:id/schedule', requireRole('SHELTER'), idBody(v.slotBody), asyncHandler(c.schedule));
 router.post('/:id/extend', requireRole('DONOR', 'SHELTER'), idBody(v.emptyBody), asyncHandler(c.extend));
 router.post('/:id/collector', requireRole('SHELTER'), idBody(v.collectorBody), asyncHandler(c.assignCollector));
+// The volunteer the NGO picked accepts the pickup, or declines it with a reason and a note to the NGO.
+router.post('/:id/collector/accept', requireRole('VOLUNTEER'), idBody(v.emptyBody), asyncHandler(c.acceptCollection));
+router.post('/:id/collector/decline', requireRole('VOLUNTEER'), idBody(v.declineCollectionBody), asyncHandler(c.declineCollection));
 router.post('/:id/code', requireRole('DONOR'), idBody(v.emptyBody), asyncHandler(c.reissueCode));
 router.post('/:id/collect', requireRole('SHELTER', 'VOLUNTEER'), verifyLimiter, idBody(v.codeBody), asyncHandler(c.collect));
 router.post('/:id/confirm', requireRole('SHELTER'), idBody(v.confirmBody), asyncHandler(c.confirm));
+// After receipt: mark handed out (photo optional) -> thank-you email to the donor.
+router.post('/:id/distribute', requireRole('SHELTER'), idBody(v.distributeBody), asyncHandler(c.distribute));
+router.post('/:id/distribution/email', requireRole('SHELTER'), idBody(v.emptyBody), asyncHandler(c.resendThanks));
+router.get('/:id/distribution/photo', requireRole('DONOR', 'SHELTER', 'ADMIN'), id, asyncHandler(c.distributionPhoto));
 router.post('/:id/decision', requireRole('DONOR'), idBody(v.decisionBody), asyncHandler(c.decide));
 // Failed pickups: NGO or its volunteer reports an attempt; the donor sees alternatives after 3.
 router.post('/:id/pickup-failed', requireRole('SHELTER', 'VOLUNTEER'), idBody(v.pickupFailedBody), asyncHandler(c.pickupFailed));

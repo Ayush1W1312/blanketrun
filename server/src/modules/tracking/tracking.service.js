@@ -1,7 +1,9 @@
 'use strict';
 /**
  * Live volunteer location, shared explicitly by the volunteer while they carry
- * a bundle (ASSIGNED or PICKED_UP). Who may see what is decided here, on the
+ * a bundle (ASSIGNED or PICKED_UP) or do an NGO pickup they accepted (direct offer,
+ * COLLECTOR_ASSIGNED or COLLECTED: the offer's donor and NGO follow it). Rows are keyed
+ * by `bundleId`, which holds the offer id for NGO pickups. Who may see what is decided here, on the
  * server, from current bundle state:
  *   VOLUNTEER: own bundles only (pickup point, shelter, own position)
  *   SHELTER:   bundles coming to their shelter
@@ -13,6 +15,7 @@
 const env = require('../../config/env');
 const bundles = require('../bundles');
 const donations = require('../donations');
+const offers = require('../offers');
 const ApiError = require('../../shared/utils/ApiError');
 const codes = require('../../shared/utils/codes');
 const Tracking = require('./tracking.model');
@@ -55,7 +58,8 @@ function toView(bundle, doc, role, now) {
   const position = hasFix ? { lat: doc.latitude, lng: doc.longitude, accuracy: doc.accuracy } : null;
   const shelter = bundle.shelterId || {};
   const shelterLoc = latLng(shelter.location);
-  const pickup = pickupPoint();
+  // NGO pickups start at the donor's (exact point only when that viewer may see it).
+  const pickup = bundle.kind === 'OFFER' ? bundle.pickup : pickupPoint();
   const fullName = bundle.volunteerId?.name || 'Volunteer';
   // Keep the "[Seed] " label on sample accounts, then the first word of the real name.
   const firstName = () => {
@@ -64,6 +68,7 @@ function toView(bundle, doc, role, now) {
   };
   return {
     bundleId: String(bundle._id),
+    kind: bundle.kind || 'BUNDLE',
     code: bundle.code,
     category: bundle.category,
     quantity: bundle.quantity,
@@ -102,9 +107,34 @@ async function bundlesVisibleTo(user) {
   }
 }
 
+function pickupsVisibleTo(user) {
+  const role = user.role;
+  switch (role) {
+    case 'VOLUNTEER':
+      return offers.listActivePickups({ volunteerId: user.id, role });
+    case 'SHELTER':
+      return user.shelterId ? offers.listActivePickups({ shelterId: user.shelterId, role }) : [];
+    case 'DONOR':
+      return offers.listActivePickups({ donorId: user.id, role });
+    case 'ADMIN':
+      return offers.listActivePickups({ all: true, role });
+    default:
+      return [];
+  }
+}
+
+/** Collection-centre bundles and accepted NGO pickups this user may follow. */
+async function deliveriesVisibleTo(user) {
+  const [b, o] = await Promise.all([bundlesVisibleTo(user), pickupsVisibleTo(user)]);
+  return [...b, ...o];
+}
+
+/** Everything the volunteer is carrying right now (both kinds). */
+const activeFor = (volunteerId) => deliveriesVisibleTo({ role: 'VOLUNTEER', id: volunteerId });
+
 /** Every in-transit bundle this user may follow, with the carrier's location state. */
 async function viewsFor(user, now = new Date()) {
-  const list = await bundlesVisibleTo(user);
+  const list = await deliveriesVisibleTo(user);
   if (!list.length) return [];
   const docs = await Tracking.find({ bundleId: { $in: list.map((b) => b._id) } }).lean();
   // Key on bundle AND volunteer: a row left by a volunteer who was unassigned never shows.
@@ -135,7 +165,7 @@ async function syncRows(volunteerId, active, set) {
 }
 
 async function myLocation(user, now = new Date()) {
-  const [active, docs] = await Promise.all([bundles.listActiveDeliveries({ volunteerId: user.id }), Tracking.find({ volunteerId: user.id }).lean()]);
+  const [active, docs] = await Promise.all([activeFor(user.id), Tracking.find({ volunteerId: user.id }).lean()]);
   const latest = docs.filter((d) => d.lastUpdatedAt).sort((a, b) => b.lastUpdatedAt - a.lastUpdatedAt)[0] || docs[0];
   const state = sharingState(latest, now);
   return {
@@ -149,15 +179,15 @@ async function myLocation(user, now = new Date()) {
 }
 
 async function start(user) {
-  const active = await bundles.listActiveDeliveries({ volunteerId: user.id });
-  if (!active.length) throw new ApiError(409, codes.NO_ACTIVE_DELIVERY, 'You have no delivery in progress. Claim a task first.');
+  const active = await activeFor(user.id);
+  if (!active.length) throw new ApiError(409, codes.NO_ACTIVE_DELIVERY, 'You have no delivery in progress. Claim a task, or accept an NGO pickup, first.');
   const gone = await syncRows(user.id, active, { sharingEnabled: true });
   notify([...active.map((b) => b._id), ...gone]);
   return myLocation(user);
 }
 
 async function update(user, { lat, lng, accuracy }) {
-  const active = await bundles.listActiveDeliveries({ volunteerId: user.id });
+  const active = await activeFor(user.id);
   if (!active.length) {
     // Nothing left to deliver: sharing ends by itself.
     const ids = await Tracking.find({ volunteerId: user.id }).distinct('bundleId');

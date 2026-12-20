@@ -142,7 +142,7 @@ module.exports = async function seedGiveLoop({ admin, donors, volunteers, mk }) 
     acceptedAt: t(11),
     windowEndsAt: t(8),
     pickupSlot: { from: t(9, 4), to: t(9, 2) },
-    collector: { kind: 'VOLUNTEER', userId: collector._id, name: collector.name },
+    collector: { kind: 'VOLUNTEER', userId: collector._id, name: collector.name, acceptedAt: t(9, 4) },
     collectedAt: t(9, 3),
     receivedQty: 25,
     completedAt: c1,
@@ -193,13 +193,15 @@ module.exports = async function seedGiveLoop({ admin, donors, volunteers, mk }) 
     acceptedAt: t(1),
     windowEndsAt: new Date(now + 2 * DAY),
     pickupSlot: { from: new Date(now + 20 * HOUR), to: new Date(now + 22 * HOUR) },
-    collector: { kind: 'VOLUNTEER', userId: collector._id, name: collector.name },
+    // volunteer1 already accepted, so the code is live and they can share their location.
+    collector: { kind: 'VOLUNTEER', userId: collector._id, name: collector.name, acceptedAt: new Date(now - HOUR) },
     codeIssuedAt: new Date(now - HOUR),
     statusHistory: [
       h('PENDING', t(2), donor._id, 'DONOR', 'Offer submitted'),
       h('ACCEPTED', t(1), ngo.doon.user._id, 'SHELTER', 'Accepted. 12 reserved against the requirement.'),
       h('PICKUP_SCHEDULED', t(0, 2), ngo.doon.user._id, 'SHELTER', 'Pickup slot set'),
       h('COLLECTOR_ASSIGNED', t(0, 1), ngo.doon.user._id, 'SHELTER', 'Collector: volunteer Riya'),
+      h('COLLECTOR_ASSIGNED', new Date(now - HOUR), collector._id, 'VOLUNTEER', 'Volunteer Riya accepted the pickup'),
     ],
     __times: { createdAt: t(2), updatedAt: t(0, 1) },
   }));

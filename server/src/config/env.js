@@ -28,6 +28,14 @@ const schema = z.object({
   COLLECTION_CENTRE_NAME: z.string().default('BlanketRun Collection Centre'),
   COLLECTION_CENTRE_LAT: z.coerce.number().min(-90).max(90).default(28.6139),
   COLLECTION_CENTRE_LNG: z.coerce.number().min(-180).max(180).default(77.209),
+  // Email (SendGrid). Optional: without a key, emails are not sent and the UI says so.
+  SENDGRID_API_KEY: z.string().trim().optional().transform((v) => v || undefined),
+  EMAIL_FROM: z.union([z.literal(''), z.string().trim().email('EMAIL_FROM must be an email (a verified SendGrid sender)')]).optional().transform((v) => v || undefined),
+  EMAIL_FROM_NAME: z.string().trim().min(1).default('BlanketRun'),
+  // Development/testing only: send every email to this inbox instead (seed accounts have fake addresses). Ignored in production.
+  // Folder of default thank-you photos (used when the NGO adds none). Default: <repo>/images.
+  DEFAULT_PHOTOS_DIR: z.string().trim().optional().transform((v) => v || undefined),
+  EMAIL_TEST_RECIPIENT: z.union([z.literal(''), z.string().trim().email('EMAIL_TEST_RECIPIENT must be an email')]).optional().transform((v) => v || undefined),
 });
 
 const parsed = schema.safeParse(process.env);

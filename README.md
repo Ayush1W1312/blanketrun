@@ -95,6 +95,10 @@ Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).to
 | `OFFER_SWEEP_SECONDS` | | `300` | How often missed direct-offer collection windows are checked (0 = off) |
 | `NGO_VERIFICATION_REQUIRED` | | `false` | `false`: donors find and offer to NGOs without waiting for an admin (unverified ones are labelled, admin-declined ones hidden). `true`: verified NGOs only |
 | `ANALYTICS_TZ` | | `Asia/Kolkata` | Time zone for analytics days |
+| `SENDGRID_API_KEY` | | | SendGrid API key for the donor's thank-you email after an NGO marks a donation distributed. Empty: no email is sent and the NGO is told so |
+| `EMAIL_FROM` / `EMAIL_FROM_NAME` | with the key | / `BlanketRun` | Sender; `EMAIL_FROM` must be a verified sender in SendGrid |
+| `DEFAULT_PHOTOS_DIR` | | `<repo>/images` | Default thank-you photos (one picked at random when the NGO adds none) |
+| `EMAIL_TEST_RECIPIENT` | | | Development only: every email goes to this inbox instead (seed accounts have fake addresses). Ignored in production |
 
 The API refuses to start if a required variable is missing or invalid.
 

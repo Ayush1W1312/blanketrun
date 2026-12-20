@@ -11,7 +11,8 @@ const { pointSchema, hideFields } = require('../../shared/utils/schemas');
 const trackingSchema = new mongoose.Schema(
   {
     volunteerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    bundleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Bundle', required: true, index: true },
+    // A bundle id, or an offer id for an NGO pickup (direct offer).
+    bundleId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
     sharingEnabled: { type: Boolean, default: false },
     location: { type: pointSchema, default: undefined },
     latitude: { type: Number, min: -90, max: 90, default: null },

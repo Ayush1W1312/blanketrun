@@ -81,6 +81,8 @@ const v2 = vols.json?.data?.find((v) => v.name.includes('Arjun'));
 const asg = await call('POST', `/api/offers/${id}/collector`, { token: ngo, body: { kind: 'VOLUNTEER', volunteerId: v2?.id } });
 check('3. NGO schedules pickup & assigns volunteer', sch.status === 200 && asg.status === 200 && asg.json.data.status === 'COLLECTOR_ASSIGNED', `${sch.status}/${asg.status}`);
 check('   NGO never sees the code', asg.json?.data?.handoverCode === undefined);
+const volAcc = await call('POST', `/api/offers/${id}/collector/accept`, { token: vol, body: {} });
+check('   Volunteer accepts the pickup', volAcc.status === 200 && volAcc.json.data.awaitingCollectorReply === false, `${volAcc.status} ${volAcc.json?.error?.message || ''}`);
 
 const dview = await call('GET', `/api/offers/${id}`, { token: donor });
 const code = dview.json?.data?.handoverCode;
@@ -151,6 +153,7 @@ const from2 = new Date(Date.now() + 2 * 3600e3);
 await call('POST', `/api/offers/${o2._id}/schedule`, { token: risp, body: { from: from2, to: new Date(from2.getTime() + 3600e3) } });
 const v1id = (await call('GET', '/api/auth/me', { token: v1 })).json?.data?._id;
 await call('POST', `/api/offers/${o2._id}/collector`, { token: risp, body: { kind: 'VOLUNTEER', volunteerId: v1id } });
+await call('POST', `/api/offers/${o2._id}/collector/accept`, { token: v1, body: {} });
 const volSees = (await call('GET', `/api/offers/${o2._id}`, { token: v1 })).json?.data;
 const otherVol = await call('GET', `/api/offers/${o2._id}`, { token: vol });
 check('Volunteer sees address only while assigned; other volunteers get 404', Boolean(volSees?.pickupAddress) && volSees.handoverCode === undefined && otherVol.status === 404, `other=${otherVol.status}`);

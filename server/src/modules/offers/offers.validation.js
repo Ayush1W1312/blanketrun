@@ -47,7 +47,8 @@ const statusList = z
 const listQuery = paginationQuery.extend({ status: statusList.optional() });
 const photoParams = z.object({ id: objectId, photoId: objectId });
 
-const radius = z.coerce.number().refine((n) => [5, 10, 25, 50].includes(n), 'Radius must be 5, 10, 25 or 50 km');
+// Any distance the donor types, 1 to 500 km (decimals allowed, e.g. 7.5).
+const radius = z.coerce.number({ error: 'Distance must be a number of km' }).min(1, 'Distance must be at least 1 km').max(500, 'Distance can be at most 500 km');
 const discoverQuery = z
   .object({
     lat: z.coerce.number().min(-90).max(90).optional(),
@@ -68,6 +69,21 @@ const collectorBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('VOLUNTEER'), volunteerId: objectId }).strict(),
   z.object({ kind: z.literal('STAFF'), name: z.string().trim().min(2).max(100), phone: z.string().trim().regex(/^\+?[0-9 -]{7,20}$/, 'Enter a valid phone number').optional() }).strict(),
 ]);
+// Volunteer turns down an NGO pickup: a reason plus a short note the NGO reads.
+const declineCollectionBody = z
+  .object({
+    reason: z.string().trim().min(3, 'Give a reason (at least 3 characters)').max(120),
+    note: z.string().trim().min(3, 'Write a short note for the NGO (at least 3 characters)').max(300),
+  })
+  .strict();
+// NGO: the received items were handed out. `distributed: true` is the check mark; the photo is optional.
+const distributeBody = z
+  .object({
+    distributed: z.literal(true, { error: 'Tick the box to confirm the items were handed out' }),
+    photo: photo.optional(),
+    note: z.string().trim().min(3).max(300).optional(),
+  })
+  .strict();
 const codeBody = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }).strict();
 const confirmBody = z
   .object({ receivedQty: z.number().int().min(0).max(10000), note: z.string().trim().min(3).max(300).optional() })
@@ -108,5 +124,5 @@ const insightsQuery = z.object({ shelterId: objectId.optional() }).strict();
 module.exports = {
   reviewBody, replyBody, reviewParams, reviewListQuery, disputeBody, disputeParams, disputeListQuery, resolveBody, insightsQuery, reasonBodyOnly: reasonBody,
   createBody, reasonBody, acceptBody, listQuery, photoParams, discoverQuery,
-  slotBody, collectorBody, codeBody, confirmBody, decisionBody, pickupFailedBody, messageBody, certificateParams, emptyBody,
+  slotBody, collectorBody, declineCollectionBody, distributeBody, codeBody, confirmBody, decisionBody, pickupFailedBody, messageBody, certificateParams, emptyBody,
 };
