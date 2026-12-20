@@ -16,6 +16,27 @@ Donation → admin verification → inventory → shelter needs → explainable 
 
 Four roles: **Donor**, **Admin**, **Shelter**, **Volunteer**.
 
+## ✨ The moment donors remember: "Your donation is never wasted"
+
+Most donation apps stop at "received". BlanketRun closes the loop: when the NGO actually hands the items out, the donor gets a real email with a photo of that handover.
+
+1. The NGO confirms it received the items.
+2. A **Mark distributed** button appears. The NGO ticks "these items were handed out" and can add a photo of the distribution and a short note.
+3. The donor immediately gets an email: **"Thank you for your donation, {full name}!"**, the NGO's own photo shown inline, the NGO's note, and a heartfelt message from BlanketRun: *"Your donation is never wasted. Every item you give reaches someone who needs it…"*
+4. No photo from the NGO? The email still goes out, with a picture from a real winter distribution (picked from the repo's `images/` folder), and the caption says honestly that it is a sample picture.
+
+Why it matters:
+- **Proof, not promises.** The donor sees where their jackets went, so they trust the platform and give again.
+- **Honest by design.** The NGO sees whether the email was sent, failed (with a **Retry email** button) or is not set up. The donor's page only says "we emailed you" when the email really went out.
+- **Safe in demos.** Outside production, `EMAIL_TEST_RECIPIENT` sends every email to one test inbox, so seed accounts with fake addresses never bounce.
+- **Free.** It uses SendGrid's free tier over plain HTTPS (no SDK). Without a key, everything else keeps working and the NGO is told no email was sent.
+
+## What's new: NGO pickups and discovery
+
+- **Volunteers accept or decline NGO pickups.** An assigned volunteer must **Accept** before they see the donor's exact address or can collect. **Decline** needs a reason and a short note. The offer goes back to the NGO, which sees the reason and the note, and the donor gets a neutral update.
+- **Live location for NGO pickups.** After accepting, a volunteer can share their live location on direct-offer pickups too, not only allocation bundles. The NGO, the donor and admins follow it on the map.
+- **Any search radius.** Donors type any distance from 1 to 500 km when finding NGOs (with quick picks and "Any distance"), instead of fixed 5/10/25/50 km.
+
 ## Tech stack
 
 - **Backend:** Node.js 20+, Express, MongoDB (replica set) + Mongoose, zod, JWT, bcryptjs, helmet, cors, express-rate-limit, qrcode, nanoid
@@ -127,7 +148,7 @@ The NGO or its assigned volunteer reports each unsuccessful pickup (`POST /api/o
 cd server && npm test
 ```
 
-The suite has 148 tests covering:
+The suite has 158 tests covering:
 - Registration, login, password hashing (bcrypt cost 10)
 - JWT validation: missing, tampered, expired, wrong secret, deleted user, role read from the DB
 - RBAC on every protected route, pagination and validation
@@ -150,6 +171,8 @@ The suite has 148 tests covering:
 - Direct-offer hand-over: slot rules, volunteer and staff collectors, donor code (wrong tries, lock, reissue, two submissions at once), address hidden again after collection, confirm fewer with a note, requirement and shelter stock updated, public certificate with initials only, missed window → donor decision, one extension, expiry releases the reservation, chat permissions
 - Trust (G3): one review per completed offer and one reply, hidden reviews leave the rating, one open problem report, admin correction updates offer/need/stock/certificate together, NGO-reported distributions take stock atomically, document type checks and limits, insights numbers
 - Failed pickups: the NGO cannot cancel while the donor decides; volunteer/NGO reports, 3rd failure needs the donor, extension refused, nearest verified alternatives only, one last chance then straight back, change NGO opens a new pending offer and releases the old reservation, cancel, full audit trail
+- NGO pickups: volunteer must accept before the address, code or collection; decline needs a reason and a note and returns the offer to the NGO; live tracking on accepted pickups
+- Distribution email: only after receipt, once per offer, full donor name, NGO photo or a default from `images/`, no email when SendGrid is not set up, failure then retry (SendGrid mocked, never called for real in tests)
 - GiveLoop seed: reservations equal accepted offers, demo states present, re-seeding is idempotent, public certificate + QR
 - End to end: one API journey from registration through donation, need, allocation, claim, QR pickup, OTP delivery, donor timeline and public impact
 
@@ -173,8 +196,9 @@ The suite has 148 tests covering:
 15. Volunteer with a claimed task: **Dashboard** → **Start sharing location** (the browser asks for permission). The shelter's and the donor's dashboards show the volunteer live on a map; **Admin → Map** shows all live volunteers. **Stop sharing** or a confirmed delivery removes it everywhere.
 
 16. Donor: **Find NGOs** → Near me (browser location) or By city → open an NGO → **Offer items** (photos, pickup area/address with consent, or drop-off) → **My offers**. Shelter: **Donation offers** → see area only → **Accept** (reserves the quantity; exact address appears) or **Decline** with a reason. Shelter: **Needs** → Edit → "Direct offers from donors" settings; **Shelter profile** → availability and organisation details. Admin: **Shelters** → Verify or Decline with a reason.
-17. After accepting: Shelter **Donation offers → In progress** → **Schedule pickup** (pick the donor's time) → **Assign collector** (volunteer or own staff). Donor **My offers** shows a 6-digit hand-over code. Volunteer **NGO pickups** → Directions → **Enter donor's code**. Shelter **Confirm received** (fewer needs a reason). Donor gets a certificate; anyone can check it at **/certificates**. Both sides can use **Messages**; either can extend the window once.
+17. After accepting: Shelter **Donation offers → In progress** → **Schedule pickup** (pick the donor's time) → **Assign collector** (volunteer or own staff). Volunteer **NGO pickups** → **Accept** (or **Decline** with a reason and a note to the NGO). Once accepted, the donor's **My offers** shows a 6-digit hand-over code and the volunteer can share live location → **Enter donor's code**. Shelter **Confirm received** (fewer needs a reason). Donor gets a certificate; anyone can check it at **/certificates**. Both sides can use **Messages**; either can extend the window once.
 18. Trust: donor **My offers → Rate this NGO** or **Report a problem**; NGO **Reply to review**. Shelter **Distributions** (records hand-outs, marked NGO-reported), **Insights**, and **Shelter profile → Documents**. Admin **Shelters → Docs** (accept/reject) and **Insights**; **Trust & safety** to resolve reports (optionally correct the received quantity) and hide reviews.
+19. The wow moment: Shelter **Donation offers → Completed** → **Mark distributed** → add a photo (optional) and a note → tick the box → Confirm. The donor's inbox (or `EMAIL_TEST_RECIPIENT` in development) gets "Thank you for your donation, {name}!" with the photo. The offer card shows the email status, and the donor's **My offers** shows the photo.
 
 The timed 3-minute judging script is in [docs/demo.md](docs/demo.md).
 
@@ -193,11 +217,12 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 | G1 | Direct offers to NGOs: NGO profile and availability, discovery by radius/city, offers with photos, accept/decline/cancel, reservation against requirements | ✅ |
 | G2 | Collection window + one extension, pickup slot, messages, collector, donor OTP, NGO quantity confirmation, certificate | ✅ |
 | G3 | Reviews, NGO-reported distribution records, NGO analytics, admin documents and disputes | ✅ |
+| G4 | Volunteer accept/decline for NGO pickups, live location on NGO pickups, any search radius, "Mark distributed" with the donor's photo thank-you email | ✅ |
 
 ## Known limitations
 
 - Phone cameras can only scan QR codes over HTTPS or on localhost. On a plain-HTTP LAN address, use the "paste code" box on the scan page (admin copies the code text from the QR dialog).
-- Notifications are in-app only (bell, polled every 15 s). No SMS/email (no paid services).
+- Notifications are in-app (bell, polled every 15 s). The one email is the donor's thank-you after distribution (SendGrid free tier). No SMS.
 - Single collection centre.
 - Direct-offer windows are checked every `OFFER_SWEEP_SECONDS` by an in-process timer (one API instance assumed). Chat refreshes every 10 s (no push).
 - Live tracking draws straight lines, not road routes (no free keyless routing API is reliable enough). Volunteers get an OpenStreetMap directions link instead.
@@ -208,5 +233,5 @@ The seed also creates 9 completed deliveries spread over the last 4 weeks (with 
 - AWS deployment (planned separately; the code is cloud-agnostic and fully env-configured)
 - LLM-based need parser (the rule-based parser sits behind a swappable `parseNeedMessage` interface)
 - Route optimisation and road routing for volunteers
-- SMS / email notifications
+- SMS and more email notifications (beyond the distribution thank-you)
 - Multiple collection centres
