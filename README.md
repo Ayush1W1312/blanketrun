@@ -2,6 +2,11 @@
 
 **Every Blanket Counts. Every Need Matters.**
 
+<img width="952" height="468" alt="image" src="https://github.com/user-attachments/assets/414883ee-85b4-4320-9235-9ec9de01a162" />
+
+<img width="556" height="442" alt="image" src="https://github.com/user-attachments/assets/7993fa47-bf57-48c8-90da-7fbb6d23284b" />
+
+
 A transparent, need-based winter donation and distribution platform. It tracks donations from donor to shelter: verified inventory, explainable allocation, double-claim-proof reservations, QR-verified pickup and a delivery confirmed by the shelter's own one-time code.
 
 > **Build status: all 5 phases complete.** Auth, roles, shelters, donations, inventory with an audit ledger, shelter needs (including the Hinglish message parser), the explainable allocation engine (weather-aware, transactional approval that creates reserved bundles), volunteer delivery with signed-QR pickup and shelter OTP confirmation, notifications, the donor timeline, the admin map, live analytics and the public impact page work end to end. See [Roadmap](#roadmap).
